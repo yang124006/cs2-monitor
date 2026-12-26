@@ -1,0 +1,19 @@
+{
+  "name": "小星咪 CS2 监控看板",
+  "short_name": "CS2看板",
+  "description": "手机端 CS2 饰品持仓估值、防做T体检、盯盘预警与 AI Agent 数据接口",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f131a",
+  "theme_color": "#0f131a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
