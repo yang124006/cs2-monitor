@@ -1,0 +1,13 @@
+# Private portfolio & local state (NEVER commit to public repos)
+portfolio/holdings.csv
+portfolio/pnl_calendar.csv
+portfolio/dashboard.html
+data/state.json
+logs/
+cross_platform_audit/
+
+# Cloud build outputs, cached state & local secrets
+cloud/dist/
+cloud/state/
+cloud/.github_sync.local.json
+*.local.json
