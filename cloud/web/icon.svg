@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#131926"/>
+      <stop offset="100%" stop-color="#0b0f18"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#79c0ff"/>
+      <stop offset="55%" stop-color="#a371f7"/>
+      <stop offset="100%" stop-color="#f778ba"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Radar rings -->
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#263248" stroke-width="10"/>
+  <circle cx="256" cy="256" r="118" fill="none" stroke="#2d3b54" stroke-width="6" stroke-dasharray="14 10"/>
+  <line x1="256" y1="68" x2="256" y2="444" stroke="#202a3d" stroke-width="4"/>
+  <line x1="68" y1="256" x2="444" y2="256" stroke="#202a3d" stroke-width="4"/>
+  <!-- Upward trend sparkline -->
+  <polyline points="116,326 196,282 246,304 328,200 396,158" fill="none" stroke="#3fb950" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="396" cy="158" r="15" fill="#f85149"/>
+  <!-- Starlight sparkle -->
+  <path d="M180 112 L192 146 L226 158 L192 170 L180 204 L168 170 L134 158 L168 146 Z" fill="url(#star)"/>
+  <!-- Tiny gold corner dot -->
+  <circle cx="348" cy="340" r="12" fill="#e3b341"/>
+</svg>
