@@ -1,4 +1,4 @@
-// Zero-dependency dual-channel QQ notifier: Qmsg酱 + QQ邮箱 SMTP SSL (smtp.qq.com:465) + optional Webhook
+// Zero-dependency multi-channel notifier: WeChat PushPlus + Qmsg酱 + QQ邮箱 SMTP SSL (smtp.qq.com:465) + optional Webhook
 
 import tls from 'node:tls';
 
@@ -33,6 +33,41 @@ function buildBaseUrl(siteBaseUrl, accessToken) {
     appUrl: tok ? `${base}/#token=${tok}` : `${base}/`,
     briefUrl: tok ? `${base}/a/${tok}/agent_brief.md` : '',
   };
+}
+
+export async function sendPushPlus(token, { title, content, template = 'html' }) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) throw new Error('PUSHPLUS_TOKEN 为空');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const resp = await fetch('https://www.pushplus.plus/send', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: cleanToken,
+        title: String(title || 'CS2 行情简报'),
+        content: String(content || ''),
+        template,
+      }),
+    });
+    const text = await resp.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // non-json response
+    }
+    if (!resp.ok || !json || Number(json.code) !== 200) {
+      throw new Error(
+        `PushPlus 推送失败 (HTTP ${resp.status}, code=${json?.code ?? '?'}): ${json?.msg || text.slice(0, 140)}`
+      );
+    }
+    return { ok: true, channel: 'pushplus', info: json.msg || 'sent' };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function sendQmsg(key, msg, qq = '') {
@@ -305,14 +340,13 @@ export function formatQqMessage(snapshot, siteBaseUrl = '', accessToken = '') {
       </div>`
     : '';
 
-  const html = `<!DOCTYPE html><html><body style="margin:0;padding:16px;background:#0f131a;color:#e6ebf5;font-family:'Microsoft YaHei',system-ui,sans-serif;">
-    <div style="max-width:600px;margin:0 auto;background:#141a24;border:1px solid #2a3344;border-radius:12px;padding:18px;">
-      <h2 style="margin:0 0 6px;font-size:18px;">小星咪 CS2 ${escHtml(statusTag)}</h2>
+  const wechatHtml = `<div style="max-width:600px;margin:0 auto;background:#141a24;border:1px solid #2a3344;border-radius:12px;padding:18px;color:#e6ebf5;font-family:'Microsoft YaHei',system-ui,sans-serif;">
+      <h2 style="margin:0 0 6px;font-size:18px;color:#e6ebf5;">小星咪 CS2 ${escHtml(statusTag)}</h2>
       <div style="font-size:12px;color:#8b98ae;margin-bottom:14px;">更新时间：${escHtml(snapshot?.meta?.updatedAt || '')}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
         <div style="background:#171c26;padding:10px;border-radius:8px;border:1px solid #2a3344;">
           <div style="font-size:12px;color:#8b98ae;">总市值 / 净变现</div>
-          <div style="font-size:16px;font-weight:700;">¥${Number(s.totalMktVal || 0).toFixed(2)}</div>
+          <div style="font-size:16px;font-weight:700;color:#e6ebf5;">¥${Number(s.totalMktVal || 0).toFixed(2)}</div>
           <div style="font-size:11px;color:#94a3b8;">扣1%净 ¥${Number(s.totalNetVal || 0).toFixed(2)}</div>
         </div>
         <div style="background:#171c26;padding:10px;border-radius:8px;border:1px solid #2a3344;">
@@ -323,12 +357,13 @@ export function formatQqMessage(snapshot, siteBaseUrl = '', accessToken = '') {
       </div>
       ${monitorHtml}
       <div style="margin-top:12px;">
-        <div style="font-size:13px;font-weight:700;margin-bottom:6px;">持仓智能提醒</div>
-        <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;">${alertHtml}</ul>
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px;color:#e6ebf5;">持仓智能提醒</div>
+        <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:#cbd5e1;">${alertHtml}</ul>
       </div>
       ${linksHtml}
-    </div>
-  </body></html>`;
+    </div>`;
+
+  const html = `<!DOCTYPE html><html><body style="margin:0;padding:16px;background:#0f131a;color:#e6ebf5;font-family:'Microsoft YaHei',system-ui,sans-serif;">${wechatHtml}</body></html>`;
 
   const qmsgTag = hasUrgent ? '异动提醒' : '例行简报';
   const qmsgLines = [
@@ -370,7 +405,7 @@ export function formatQqMessage(snapshot, siteBaseUrl = '', accessToken = '') {
     '请打开桌面CS2看板查看详情',
   ].join('\n');
 
-  return { subject, text, html, qmsgText, qmsgFallbackText, hasUrgent };
+  return { subject, text, html, wechatHtml, qmsgText, qmsgFallbackText, hasUrgent };
 }
 
 export async function dispatchNotifications({ snapshot, config = {}, env = process.env, forceTest = false }) {
@@ -386,12 +421,27 @@ export async function dispatchNotifications({ snapshot, config = {}, env = proce
   }
 
   const results = [];
+  const pushplusToken = String(env.PUSHPLUS_TOKEN || '').trim();
   const qmsgKey = String(env.QMSG_KEY || '').trim();
   const qmsgQq = String(env.QMSG_QQ || '').trim();
   const qqMailUser = String(env.QQ_MAIL_USER || '').trim();
   const qqMailAuth = String(env.QQ_MAIL_AUTH_CODE || '').trim();
   const qqMailTo = String(env.QQ_MAIL_TO || '').trim();
   const webhookUrl = String(env.WEBHOOK_URL || '').trim();
+
+  if (pushplusToken) {
+    try {
+      results.push(
+        await sendPushPlus(pushplusToken, {
+          title: payload.subject,
+          content: payload.wechatHtml,
+          template: 'html',
+        })
+      );
+    } catch (err) {
+      results.push({ ok: false, channel: 'pushplus', error: err.message });
+    }
+  }
 
   if (qmsgKey) {
     try {
@@ -444,7 +494,11 @@ export async function dispatchNotifications({ snapshot, config = {}, env = proce
   }
 
   if (results.length === 0) {
-    return { skipped: true, reason: '未配置任何 QQ 推送通道（QMSG_KEY 或 QQ_MAIL_USER + QQ_MAIL_AUTH_CODE）', results: [] };
+    return {
+      skipped: true,
+      reason: '未配置任何推送通道（PUSHPLUS_TOKEN / QMSG_KEY / QQ_MAIL_USER）',
+      results: [],
+    };
   }
 
   return { skipped: false, reason: 'dispatched', results };
