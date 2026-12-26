@@ -50,6 +50,7 @@ jobs:
           HOLDINGS_CSV: ${{ secrets.HOLDINGS_CSV }}
           HOLDINGS_CSV_B64: ${{ secrets.HOLDINGS_CSV_B64 }}
           ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
           QMSG_KEY: ${{ secrets.QMSG_KEY }}
           QMSG_QQ: ${{ secrets.QMSG_QQ }}
           QQ_MAIL_USER: ${{ secrets.QQ_MAIL_USER }}
