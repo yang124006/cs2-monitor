@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小星咪 · CS2 选品分析工作台</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #151b24;
+    --panel2: #1c2432;
+    --panel3: #222c3d;
+    --border: #2a3447;
+    --text: #e6edf7;
+    --muted: #8b99b0;
+    --accent: #58a6ff;
+    --accent-bg: rgba(88,166,255,0.14);
+    --up: #f85149;
+    --up-bg: rgba(248,81,73,0.16);
+    --down: #3fb950;
+    --down-bg: rgba(63,185,80,0.15);
+    --warn: #e3b341;
+    --warn-bg: rgba(227,179,65,0.16);
+    --purple: #bc8cff;
+    --purple-bg: rgba(188,140,255,0.16);
+    --cyan: #39c5cf;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; font-size: 13px; line-height: 1.45; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .app { max-width: 1620px; margin: 0 auto; padding: 16px 20px 44px; }
+
+  /* Header */
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.3px; }
+  .tag-pill {
+    font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
+    background: var(--accent-bg); color: var(--accent); border: 1px solid rgba(88,166,255,0.35);
+  }
+  .controls-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  select, input[type="text"], input[type="number"] {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 10px; font-size: 12.5px; outline: none; font-family: inherit;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+  .btn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 12px; font-size: 12.5px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; font-family: inherit; transition: 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); background: var(--panel3); }
+  .btn-primary { background: rgba(88,166,255,0.18); border-color: rgba(88,166,255,0.5); color: #8ec5ff; }
+  .btn-primary:hover { background: rgba(88,166,255,0.28); }
+  .btn-star { color: var(--warn); }
+
+  /* Presets bar */
+  .presets {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .presets-label { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  .preset-btn {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer; font-family: inherit;
+    transition: 0.15s;
+  }
+  .preset-btn:hover { border-color: var(--accent); color: #9bcaff; }
+  .preset-btn.active { background: var(--accent-bg); border-color: var(--accent); color: #9bcaff; font-weight: 600; }
+
+  /* Filter Panel */
+  .filter-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+    padding: 12px 14px; margin-bottom: 12px;
+  }
+  .filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 9px; }
+  .filter-row:last-child { margin-bottom: 0; }
+  .f-group { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .f-label { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .search-box { width: 250px; }
+  .num-input { width: 78px; text-align: right; }
+  .chip {
+    padding: 3px 9px; border-radius: 6px; font-size: 12px; cursor: pointer; user-select: none;
+    border: 1px solid var(--border); background: var(--panel2); color: var(--muted); transition: 0.12s;
+  }
+  .chip:hover { border-color: #4a5a75; color: var(--text); }
+  .chip.on { background: var(--accent-bg); border-color: var(--accent); color: #9bcaff; font-weight: 600; }
+  .chip.on-a { background: var(--down-bg); border-color: rgba(63,185,80,0.55); color: #6be07d; }
+  .chip.on-b { background: var(--accent-bg); border-color: rgba(88,166,255,0.55); color: #8ec5ff; }
+  .chip.on-c { background: var(--purple-bg); border-color: rgba(188,140,255,0.55); color: #d2b2ff; }
+  .chip.on-x { background: var(--up-bg); border-color: rgba(248,81,73,0.5); color: #ff8e87; }
+  .check-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; }
+  .check-label input { accent-color: var(--accent); cursor: pointer; }
+
+  /* KPI strip */
+  .kpi-strip {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px;
+  }
+  @media (max-width: 1050px) { .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 600px)  { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  }
+  .kpi .kl { font-size: 11.5px; color: var(--muted); }
+  .kpi .kv { font-size: 18px; font-weight: 700; margin-top: 3px; }
+  .kpi .ks { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  /* Tabs */
+  .tabs-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    margin-bottom: 10px;
+  }
+  .tabs { display: flex; gap: 6px; }
+  .tab-btn {
+    padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--muted); cursor: pointer; font-size: 13px; font-family: inherit;
+  }
+  .tab-btn.active { background: var(--panel3); color: var(--text); border-color: var(--accent); font-weight: 600; }
+  .tab-hint { font-size: 12px; color: var(--muted); }
+
+  /* Table */
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  .table-wrap { overflow-x: auto; max-height: 70vh; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  thead th {
+    position: sticky; top: 0; z-index: 3; background: var(--panel2); color: var(--muted);
+    font-weight: 600; text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border);
+    white-space: nowrap; user-select: none;
+  }
+  thead th.sortable { cursor: pointer; }
+  thead th.sortable:hover { color: var(--text); }
+  thead th.sorted { color: var(--accent); }
+  tbody td {
+    padding: 8px 8px; border-bottom: 1px solid rgba(42,52,71,0.7); vertical-align: middle;
+  }
+  tbody tr { cursor: pointer; transition: background 0.1s; }
+  tbody tr:hover { background: rgba(88,166,255,0.07); }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  td.ctr, th.ctr { text-align: center; white-space: nowrap; }
+  .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .star-btn {
+    background: none; border: none; cursor: pointer; font-size: 15px; padding: 2px 4px;
+    color: #4b5870; transition: transform 0.1s;
+  }
+  .star-btn:hover { transform: scale(1.2); color: var(--warn); }
+  .star-btn.starred { color: #f2cc60; }
+
+  /* Pills & Badges */
+  .pill {
+    display: inline-block; padding: 1.5px 6px; border-radius: 5px; font-size: 11px;
+    font-weight: 600; white-space: nowrap; line-height: 1.4;
+  }
+  .b-A { background: var(--down-bg); color: #6be07d; border: 1px solid rgba(63,185,80,0.45); }
+  .b-B { background: var(--accent-bg); color: #8ec5ff; border: 1px solid rgba(88,166,255,0.45); }
+  .b-C { background: var(--purple-bg); color: #d2b2ff; border: 1px solid rgba(188,140,255,0.45); }
+  .b-X { background: rgba(139,153,176,0.14); color: #9aa7bd; border: 1px solid rgba(139,153,176,0.3); }
+
+  .cs-lock { background: var(--down-bg); color: #56d364; border: 1px solid rgba(63,185,80,0.4); }
+  .cs-lift { background: var(--accent-bg); color: #79c0ff; border: 1px solid rgba(88,166,255,0.4); }
+  .cs-warn { background: var(--warn-bg); color: #f2cc60; border: 1px solid rgba(227,179,65,0.42); }
+  .cs-dump { background: rgba(248,81,73,0.22); color: #ff6b6b; border: 1px solid rgba(248,81,73,0.55); }
+  .cs-ttrade { background: var(--up-bg); color: #ff8e87; border: 1px solid rgba(248,81,73,0.4); }
+  .cs-neutral { background: rgba(139,153,176,0.14); color: #a7b4c9; border: 1px solid rgba(139,153,176,0.28); }
+  .cs-fake { background: rgba(57,197,207,0.16); color: #56d8e0; border: 1px solid rgba(57,197,207,0.45); }
+
+  .role-top { background: rgba(227,179,65,0.16); color: #f2cc60; border: 1px solid rgba(227,179,65,0.38); }
+  .role-dual { background: rgba(88,166,255,0.14); color: #8ec5ff; border: 1px solid rgba(88,166,255,0.35); }
+  .role-fodder { background: rgba(139,153,176,0.14); color: #9aa7bd; border: 1px solid rgba(139,153,176,0.28); }
+
+  .owned-pill { background: rgba(242,204,96,0.2); color: #f2cc60; border: 1px solid rgba(242,204,96,0.45); font-size: 10px; padding: 0 5px; margin-left: 5px; border-radius: 4px; }
+  .ctl-pill { background: rgba(188,140,255,0.15); color: #c9a6ff; border: 1px solid rgba(188,140,255,0.35); font-size: 10px; padding: 0 5px; margin-left: 4px; border-radius: 4px; }
+
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .warn-txt { color: var(--warn); }
+  .muted { color: var(--muted); }
+
+  /* Mini 4-period listing badges */
+  .p4-row { display: inline-flex; gap: 3px; align-items: center; }
+  .p4-cell {
+    font-size: 10.5px; padding: 1px 4px; border-radius: 4px; min-width: 36px; text-align: center;
+    background: var(--panel2); border: 1px solid var(--border);
+  }
+  .p4-shrink { color: #56d364; background: rgba(63,185,80,0.12); border-color: rgba(63,185,80,0.3); }
+  .p4-grow { color: #ff7b72; background: rgba(248,81,73,0.13); border-color: rgba(248,81,73,0.32); }
+
+  /* Radar View */
+  .radar-wrap { padding: 14px 16px; }
+  .radar-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+  .canvas-box { position: relative; width: 100%; height: 520px; background: #0b0f15; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  .radar-tooltip {
+    position: absolute; pointer-events: none; display: none; z-index: 10;
+    background: rgba(17,23,33,0.96); border: 1px solid var(--accent); border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; max-width: 300px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+
+  /* Report Markdown View */
+  .report-body { padding: 18px 24px; max-height: 74vh; overflow-y: auto; line-height: 1.65; }
+  .report-body h1 { font-size: 20px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-top: 4px; }
+  .report-body h2 { font-size: 16px; margin-top: 22px; color: #9bcaff; border-left: 3px solid var(--accent); padding-left: 8px; }
+  .report-body h3 { font-size: 14px; margin-top: 16px; color: #d2e4ff; }
+  .report-body blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--warn); background: rgba(227,179,65,0.08); color: #d8dee9; border-radius: 0 6px 6px 0; }
+  .report-body code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; font-size: 12px; color: #a5d6ff; }
+  .report-body table { margin: 10px 0 16px; font-size: 12px; }
+  .report-body th { position: static; background: var(--panel2); }
+  .report-body ul { padding-left: 20px; }
+
+  /* Detail Drawer */
+  .drawer-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 40; display: none;
+  }
+  .drawer-mask.open { display: block; }
+  .drawer {
+    position: fixed; top: 0; right: 0; width: 520px; max-width: 94vw; height: 100vh;
+    background: var(--panel); border-left: 1px solid var(--border); z-index: 50;
+    transform: translateX(100%); transition: transform 0.2s ease; display: flex; flex-direction: column;
+    box-shadow: -10px 0 30px rgba(0,0,0,0.5);
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  .drawer-head h3 { margin: 0; font-size: 16px; }
+  .drawer-content { padding: 14px 18px 28px; overflow-y: auto; flex: 1; }
+  .d-sec { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid rgba(42,52,71,0.65); }
+  .d-sec:last-child { border-bottom: none; }
+  .d-title { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 8px; letter-spacing: 0.3px; }
+  .d-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .d-kv { background: var(--panel2); border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; }
+  .d-kv .k { font-size: 11px; color: var(--muted); }
+  .d-kv .v { font-size: 13.5px; font-weight: 600; margin-top: 2px; }
+  .plat-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12px; border-bottom: 1px dashed rgba(42,52,71,0.5); }
+  .plat-bar:last-child { border-bottom: none; }
+
+  /* Drag Overlay */
+  .drop-overlay {
+    position: fixed; inset: 0; background: rgba(13,17,23,0.88); z-index: 100;
+    display: none; align-items: center; justify-content: center;
+    border: 3px dashed var(--accent); margin: 16px; border-radius: 16px;
+  }
+  .drop-overlay.show { display: flex; }
+  .drop-box { text-align: center; }
+  .drop-box h2 { margin: 0 0 8px; color: var(--accent); font-size: 22px; }
+  .drop-box p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  .empty-state { text-align: center; padding: 42px 20px; color: var(--muted); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-box">
+    <h2>松开鼠标立即导入喵~</h2>
+    <p>支持拖入任意 04_metrics_table*.csv 或 market_scan_report*.md（V1 / V2 自动识别并修正真换手率）</p>
+  </div>
+</div>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <h1>小星咪 · CS2 选品分析工作台</h1>
+      <span class="tag-pill" id="runMetaBadge">纯本地 · 支持拖放导入</span>
+    </div>
+    <div class="controls-right">
+      <select id="runSelect" title="切换历史跑批或导入的数据"></select>
+      <label class="btn btn-primary" title="手动导入任意嘎啦嘛产出的 CSV 或 MD 报告">
+        📂 导入 CSV / 报告
+        <input id="fileInput" type="file" accept=".csv,.md,.txt" multiple class="hidden">
+      </label>
+      <button class="btn" id="exportBtn" title="将当前筛选结果导出为 UTF-8 BOM CSV">💾 导出筛选 CSV</button>
+      <button class="btn" id="resetBtn">🔄 重置筛选</button>
+    </div>
+  </div>
+
+  <div class="presets" id="presetsBar">
+    <span class="presets-label">一键实战视角：</span>
+    <button class="preset-btn" data-preset="galama_sweep">🔥 防假求购扫货 (买一5~10%)</button>
+    <button class="preset-btn" data-preset="under_1000">💰 ¥1,000以下 主战</button>
+    <button class="preset-btn" data-preset="over_1000">💎 ¥1,000以上 高阶/手套</button>
+    <button class="preset-btn" data-preset="short_swing">🎯 短线快艇 (¥50-450·高流动)</button>
+    <button class="preset-btn" data-preset="pure_lock">🔒 纯锁仓优等生</button>
+    <button class="preset-btn" data-preset="xmas_dip">🎄 圣诞蹲点池 (B类主战)</button>
+    <button class="preset-btn" data-preset="fake_wall">🕵️ 疑似高价假在售捞回</button>
+    <button class="preset-btn" data-preset="starred">⭐ 我的自选篮 (<span id="starBtnCount">0</span>)</button>
+    <button class="preset-btn" data-preset="all_clean">✨ 全部干净磨损 (去战痕破损)</button>
+    <button class="preset-btn" data-preset="all_raw">📋 全部原始数据</button>
+  </div>
+
+  <div class="filter-card">
+    <div class="filter-row">
+      <input type="text" id="qInput" class="search-box" placeholder="搜索饰品名 / 来源箱子或收藏品 / 武器 / 理由...">
+      <div class="f-group">
+        <span class="f-label">归类：</span>
+        <span class="chip on-a" data-bucket="A">A 滞涨</span>
+        <span class="chip on-b" data-bucket="B">B 回踩</span>
+        <span class="chip on-c" data-bucket="C">C 潜伏</span>
+        <span class="chip" data-bucket="X">X 淘汰</span>
+      </div>
+      <div class="f-group">
+        <span class="f-label">磨损：</span>
+        <span class="chip on" data-wear="崭新出厂">崭新</span>
+        <span class="chip on" data-wear="略有磨损">略磨</span>
+        <span class="chip on" data-wear="久经沙场">久经</span>
+        <span class="chip on" data-wear="无磨损">无磨损</span>
+        <span class="chip" data-wear="破损不堪">破损</span>
+        <span class="chip" data-wear="战痕累累">战痕</span>
+      </div>
+      <div class="f-group">
+        <span class="f-label">板块：</span>
+        <select id="sectorSelect">
+          <option value="">全部板块</option>
+          <option value="S1_绝版老箱主战">S1 绝版老箱主战</option>
+          <option value="S2_一代手套">S2 一代手套</option>
+          <option value="S3_探员">S3 探员</option>
+          <option value="S4_下架预期埋伏">S4 下架预期埋伏</option>
+          <option value="S5_贴纸全息">S5 贴纸全息 (24上海/25奥斯汀/25布达佩斯)</option>
+        </select>
+      </div>
+      <label class="check-label"><input type="checkbox" id="hideControlChk" checked> 隐藏V1对照样本</label>
+      <label class="check-label"><input type="checkbox" id="hideCharmsChk" checked> 隐藏挂件</label>
+      <label class="check-label"><input type="checkbox" id="onlyStarChk"> 仅看自选</label>
+    </div>
+    <div class="filter-row">
+      <div class="f-group">
+        <span class="f-label">价格 ¥</span>
+        <input type="number" id="minPx" class="num-input" placeholder="最低" step="10">
+        <span class="muted">~</span>
+        <input type="number" id="maxPx" class="num-input" placeholder="最高" step="10">
+      </div>
+      <div class="f-group">
+        <span class="f-label">24h成交 ≥ ¥</span>
+        <input type="number" id="minAmt" class="num-input" placeholder="0" step="500">
+      </div>
+      <div class="f-group">
+        <span class="f-label">UU占比 ≤</span>
+        <input type="number" id="maxUU" class="num-input" placeholder="100" step="5">
+        <span class="muted">%</span>
+      </div>
+      <div class="f-group">
+        <span class="f-label" title="自动修正：近30日成交量 ÷ 当前全网在售数 × 100%">真30d换手 ≤</span>
+        <input type="number" id="maxTurn" class="num-input" placeholder="不限" step="20">
+        <span class="muted">%</span>
+      </div>
+      <div class="f-group">
+        <span class="f-label" title="国内四平台最高求购 ÷ 最低在售，≥0.90 代表价差≤10%">买/卖 ≥</span>
+        <input type="number" id="minBidAsk" class="num-input" placeholder="如0.90" step="0.02">
+      </div>
+      <div class="f-group">
+        <span class="f-label" title="买一价下 5%~10% 有效求购 ÷ (国内四平台在售+1)">求购紧度 ≥</span>
+        <input type="number" id="minDemand" class="num-input" placeholder="如0.15" step="0.05">
+      </div>
+      <div class="f-group">
+        <span class="f-label">炼金角色：</span>
+        <select id="roleSelect">
+          <option value="">全部角色</option>
+          <option value="NO_FODDER">排除纯冷门炉料</option>
+          <option value="纯绝版终点">仅看纯绝版终点</option>
+          <option value="五合一金池炉料">仅看五合一金池炉料</option>
+          <option value="顶层上级">仅看顶层上级</option>
+          <option value="主战双属性">仅看主战双属性</option>
+          <option value="纯冷门炼金炉料">仅看纯冷门炉料</option>
+        </select>
+      </div>
+      <div class="f-group">
+        <span class="f-label">筹码状态：</span>
+        <select id="chipSelect">
+          <option value="">全部状态</option>
+          <option value="真四周期纯锁仓">真四周期纯锁仓</option>
+          <option value="活跃去库">活跃去库</option>
+          <option value="缩量抬升">缩量抬升</option>
+          <option value="中性观察">中性观察</option>
+          <option value="筹码回流">筹码回流</option>
+          <option value="做T内卷">做T内卷</option>
+          <option value="UU放量砸盘">UU放量砸盘</option>
+          <option value="疑似ECO假缩量">疑似ECO假缩量</option>
+          <option value="FAKE_WALL">疑似高价假在售(增售不跌)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi"><div class="kl">当前命中标的</div><div class="kv" id="kpiCount">0 / 0</div><div class="ks" id="kpiWearHint">点击行可看79列全貌</div></div>
+    <div class="kpi"><div class="kl">价格中位数 / 区间</div><div class="kv" id="kpiPrice">-</div><div class="ks" id="kpiPriceRange">-</div></div>
+    <div class="kpi"><div class="kl">平均真30d换手率</div><div class="kv" id="kpiTurn">-</div><div class="ks">已自动按全网在售重算</div></div>
+    <div class="kpi"><div class="kl">平均 UU 占比</div><div class="kv" id="kpiUU">-</div><div class="ks" id="kpiUUSub">-</div></div>
+    <div class="kpi"><div class="kl">筛选池 24h 总成交额</div><div class="kv" id="kpiAmt">-</div><div class="ks" id="kpiZeroVol">-</div></div>
+    <div class="kpi"><div class="kl">我的自选备选篮</div><div class="kv warn-txt" id="kpiStar">0</div><div class="ks">本地持久化，刷新不丢</div></div>
+  </div>
+
+  <div class="tabs-bar">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="table">📊 交互选品总表</button>
+      <button class="tab-btn" data-tab="radar">📈 散点选品雷达</button>
+      <button class="tab-btn" data-tab="report">📝 原版扫描研报</button>
+    </div>
+    <div class="tab-hint" id="sortHint">提示：点表头排序 · 点任意行展开完整盘口与上下级抽屉 · 可直接拖入新 CSV</div>
+  </div>
+
+  <!-- Tab 1: Table -->
+  <div class="card" id="tabTable">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="ctr" style="width:34px;">★</th>
+            <th class="ctr sortable" data-sort="bucketKey">归类</th>
+            <th class="sortable" data-sort="name">饰品 / 磨损 / 来源</th>
+            <th class="num sortable" data-sort="refPrice">现价 / 悠悠盘口</th>
+            <th class="num sortable" data-sort="amount24h">24h成交</th>
+            <th class="num sortable" data-sort="realTurn30" title="已自动修正为：30日成交量 ÷ 当前全网在售数 × 100%">真30d换手</th>
+            <th class="num sortable" data-sort="demandTightness" title="galama防假求购扫货器：买一价下5%~10%有效求购 ÷ 国内四平台在售；买一/卖一≥0.90 + 真实成交">求购紧度(5~10%)</th>
+            <th class="num sortable" data-sort="uuShare">UU占比 / 14d</th>
+            <th class="ctr sortable" data-sort="sell30">7 / 14 / 30 / 60d 在售</th>
+            <th class="num sortable" data-sort="chg7">今日 / 7d / 30d</th>
+            <th class="ctr sortable" data-sort="chipState">防做T体检</th>
+            <th class="ctr sortable" data-sort="tradeupRole">炼金角色</th>
+            <th>圣诞回踩参考位</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab 2: Scatter Radar -->
+  <div class="card hidden" id="tabRadar">
+    <div class="radar-wrap">
+      <div class="radar-toolbar">
+        <div class="f-group">
+          <span class="f-label">坐标系视角：</span>
+          <select id="radarMode">
+            <option value="shrink_vs_gain">X: 30日在售变化%（越左越缩） vs Y: 30日涨幅%（越下越滞涨）</option>
+            <option value="bias_vs_turn">X: 乖离MA10%（越左越贴均线） vs Y: 真30日换手%（越下越锁仓）</option>
+            <option value="uu_vs_s14">X: UU占比%（越左越远离商会） vs Y: 14日在售变化%（越下越缩量）</option>
+            <option value="demand_vs_uu">X: UU占比%（越左越远离做T） vs Y: 近端求购紧度（越高越抢筹）</option>
+          </select>
+        </div>
+        <div class="tab-hint">气泡越大 = 24h 成交额越高 ｜ 绿=A类 · 蓝=B类 · 紫=C类 · 灰=X淘汰 ｜ 悬停看详情，点击开抽屉</div>
+      </div>
+      <div class="canvas-box">
+        <canvas id="radarCanvas"></canvas>
+        <div class="radar-tooltip" id="radarTooltip"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 3: Markdown Report -->
+  <div class="card hidden" id="tabReport">
+    <div class="report-body" id="reportBody"></div>
+  </div>
+</div>
+
+<!-- Detail Drawer -->
+<div class="drawer-mask" id="drawerMask"></div>
+<div class="drawer" id="detailDrawer">
+  <div class="drawer-head">
+    <div>
+      <h3 id="dName">-</h3>
+      <div class="sub" id="dSub">-</div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button class="btn btn-star" id="dStarBtn">☆ 收藏</button>
+      <a class="btn btn-primary" id="dFpLink" href="#" target="_blank" rel="noopener">打开 FirePulse ↗</a>
+      <button class="btn" id="dCloseBtn">✕</button>
+    </div>
+  </div>
+  <div class="drawer-content" id="dContent"></div>
+</div>
+
+<script src="runs_data.js"></script>
+<script>
+(function () {
+  const STAR_KEY = 'xingmi_cs2_scan_stars_v1';
+  const holdingSet = new Set((window.MY_HOLDING_IDS || []).map(String));
+  let starredSet = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(STAR_KEY) || '[]');
+    if (Array.isArray(saved)) starredSet = new Set(saved.map(String));
+  } catch (e) {}
+
+  function saveStars() {
+    try { localStorage.setItem(STAR_KEY, JSON.stringify(Array.from(starredSet))); } catch (e) {}
+  }
+
+  // RFC-4180 CSV parser
+  function parseCSV(text) {
+    if (!text) return [];
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    const rows = [];
+    let row = [], field = '', inQ = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }
+          else inQ = false;
+        } else {
+          field += ch;
+        }
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ',') { row.push(field); field = ''; }
+        else if (ch === '\r') { /* skip */ }
+        else if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+        else field += ch;
+      }
+    }
+    if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+    if (rows.length < 2) return [];
+    const headers = rows[0].map(h => h.trim());
+    const out = [];
+    for (let r = 1; r < rows.length; r++) {
+      const cols = rows[r];
+      if (cols.length === 1 && cols[0].trim() === '') continue;
+      const obj = {};
+      for (let c = 0; c < headers.length; c++) {
+        obj[headers[c]] = cols[c] !== undefined ? cols[c] : '';
+      }
+      out.push(obj);
+    }
+    return out;
+  }
+
+  function num(v, fallback = null) {
+    if (v === undefined || v === null || v === '') return fallback;
+    const n = parseFloat(String(v).replace(/,/g, '').replace(/%/g, ''));
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function fmtSigned(v, dec = 1, suffix = '%') {
+    if (v === null || v === undefined || !Number.isFinite(v)) return '-';
+    return (v > 0 ? '+' : '') + v.toFixed(dec) + suffix;
+  }
+
+  function fmtYuan(v) {
+    if (v === null || v === undefined || !Number.isFinite(v)) return '-';
+    if (v >= 10000) return '¥' + (v / 10000).toFixed(2) + '万';
+    return '¥' + v.toFixed(v >= 100 ? 0 : 2);
+  }
+
+  function normalizeRow(raw, idx, demandMap) {
+    const id = String(raw.item_id || ('row_' + idx)).trim();
+    const bucketRaw = String(raw.bucket || '').trim();
+    const bucketKey = bucketRaw.startsWith('A') ? 'A' : bucketRaw.startsWith('B') ? 'B' : bucketRaw.startsWith('C') ? 'C' : 'X';
+    const origin = String(raw.origin || '');
+    const path = String(raw.path || '');
+    const isControl = origin.includes('对照') || path.includes('对照') || bucketRaw.includes('对照');
+
+    const totalSell = num(raw.total_sell_now, 0);
+    const vol30 = num(raw.vol_sum_30d, 0);
+    const vol14 = num(raw.vol_sum_14d, 0);
+    // 修正换手率：30日成交 ÷ 当前全网在售 × 100%
+    const realTurn30 = totalSell > 0 ? Math.round((vol30 / totalSell) * 1000) / 10 : 0;
+    const realTurn14 = totalSell > 0 ? Math.round((vol14 / totalSell) * 1000) / 10 : 0;
+
+    const ypAsk = num(raw.youpin_ask, null);
+    const ypBid = num(raw.youpin_bid, null);
+    const spreadPct = (ypAsk && ypAsk > 0 && ypBid && ypBid > 0) ? Math.round(((ypAsk - ypBid) / ypAsk) * 1000) / 10 : null;
+
+    // 防假求购扫货器（galama 补丁 · 买一价 5%~10% 放宽版）
+    const dExt = (demandMap && demandMap[id]) ? demandMap[id] : {};
+    const maxCnBid = num(raw.max_cn_bid, num(dExt.max_cn_bid, ypBid));
+    const minCnAsk = num(raw.min_cn_ask, num(dExt.min_cn_ask, ypAsk));
+    const nearBuy5 = num(raw.near_buy_5_count, num(dExt.near_buy_5_count, null));
+    const nearBuy10 = num(raw.near_buy_10_count, num(dExt.near_buy_10_count, null));
+    const domSell = num(raw.dom_sell_count, num(dExt.dom_sell_count, null));
+    const bidAskRatio = num(raw.bid_ask_ratio, num(dExt.bid_ask_ratio, (maxCnBid && minCnAsk && minCnAsk > 0) ? Math.round((maxCnBid / minCnAsk) * 1000) / 1000 : null));
+    const demandTightness = num(raw.demand_tightness, num(dExt.demand_tightness, (nearBuy10 !== null && domSell !== null) ? Math.round((nearBuy10 / (domSell + 1)) * 1000) / 1000 : null));
+    const realVolOk = (num(raw.amount_24h, 0) >= 1500) || (vol30 >= 30);
+    let demandState = String(raw.demand_state || '').trim();
+    if (!demandState) {
+      if (bidAskRatio !== null && bidAskRatio >= 0.90 && demandTightness !== null && demandTightness >= 0.30 && realVolOk) demandState = '极紧扫货';
+      else if (bidAskRatio !== null && bidAskRatio >= 0.90 && demandTightness !== null && demandTightness >= 0.15 && realVolOk) demandState = '近端托底';
+      else if (bidAskRatio !== null && bidAskRatio > 0 && bidAskRatio < 0.90) demandState = '价差偏大';
+      else if (bidAskRatio !== null && bidAskRatio >= 0.90 && !realVolOk) demandState = '低量防假';
+      else demandState = '中性盘口';
+    }
+
+    const sell7 = num(raw.sell_chg_7d, null);
+    const sell14 = num(raw.sell_chg_14d, null);
+    const sell30 = num(raw.sell_chg_30d_pct, null);
+    const sell60 = num(raw.sell_chg_60d_pct, null);
+    const sell90 = num(raw.sell_chg_90d_pct, null);
+
+    // UU占比（V2 有四平台/九平台，V1 尝试用 top_platform === youpin 近似）
+    let uuShare = num(raw.youpin_share_now, null);
+    let uuShare9p = num(raw.youpin_share_9p, null);
+    if (uuShare === null && String(raw.top_platform || '').toLowerCase() === 'youpin') {
+      const sh = num(raw.top_platform_sell_share, null);
+      if (sh !== null) {
+        uuShare9p = Math.round((sh <= 1 ? sh * 100 : sh) * 10) / 10;
+        uuShare = uuShare9p;
+      }
+    }
+    const uu14 = num(raw.uu_chg_14d, null);
+    const uu30 = num(raw.uu_chg_30d, null);
+
+    const chg1 = num(raw.chg_1d, null);
+    const chg7 = num(raw.chg_7d, null);
+    const chg30 = num(raw.chg_30d, null);
+    const chg60 = num(raw.chg_60d, null);
+
+    let chipState = String(raw.chip_state || '').trim();
+    if (chipState === '中性观望') chipState = '中性观察';
+    if (!chipState) {
+      // V1 兼容推导
+      const ecoShare = String(raw.top_platform || '').toLowerCase() === 'ecosteam' ? (num(raw.top_platform_sell_share, 0) * 100) : 0;
+      const realShrinkShield = (sell30 !== null && sell30 <= -15 && (uu14 === null || uu14 <= -10));
+      if (ecoShare > 35 && num(raw.vol_24h, 0) === 0) chipState = '疑似ECO假缩量';
+      else if (uuShare !== null && uuShare >= 55 && sell14 !== null && sell14 >= 5) chipState = 'UU放量砸盘';
+      else if (!realShrinkShield && ((realTurn30 >= 350 && (uuShare === null || uuShare >= 55) && (sell14 === null || sell14 > -5) && (sell30 === null || sell30 > -10)) || (uuShare !== null && uuShare >= 62 && (sell30 === null || sell30 > -5) && realTurn30 >= 220))) chipState = '做T内卷';
+      else if (sell7 !== null && sell7 < 0 && sell14 !== null && sell14 <= 0 && sell30 !== null && sell30 <= -10 && sell60 !== null && sell60 <= -10 && realTurn30 < 300) chipState = '真四周期纯锁仓';
+      else if (sell14 !== null && sell14 >= 5) chipState = '筹码回流';
+      else if (sell30 !== null && sell30 <= -15 && realTurn30 >= 250 && (sell14 === null || sell14 <= 0)) chipState = '活跃去库';
+      else chipState = '中性观察';
+    }
+
+    // 疑似高价假在售特征（增售不跌反涨 + 低换手）
+    const fakeWallSuspect = (
+      ((sell14 !== null && sell14 >= 5) || (uu14 !== null && uu14 >= 8)) &&
+      ((chg7 !== null && chg7 >= 2) || (chg30 !== null && chg30 >= 5)) &&
+      realTurn30 < 200
+    );
+
+    const sourceName = String(raw.source_name || raw.source_pool || '').trim();
+    const tradeupRole = String(raw.tradeup_role || '').trim() || '未标注';
+
+    return {
+      raw,
+      id,
+      name: String(raw.name || '').trim(),
+      weapon: String(raw.weapon_type || '').trim(),
+      wear: String(raw.wear || '').trim() || '无磨损',
+      sectorGroup: String(raw.sector_group || '').trim(),
+      priceTier: String(raw.price_tier || '').trim() || (num(raw.ref_price, 0) >= 1000 ? 'O1000' : 'U1000'),
+      ratSuspect: String(raw.rat_trading_suspect || '').trim(),
+      rarity: String(raw.rarity || '').trim(),
+      sourceName,
+      isDiscontinued: String(raw.is_discontinued || '').trim(),
+      bucketRaw,
+      bucketKey,
+      isControl,
+      chipState,
+      fakeWallSuspect,
+      tradeupRole,
+      upperTierSummary: String(raw.upper_tier_summary || '').trim(),
+      redLines: String(raw.red_lines || '').trim(),
+      bucketReason: String(raw.bucket_reason || '').trim(),
+      bWarning: String(raw.b_warning || '').trim(),
+      refPrice: num(raw.ref_price, 0),
+      ypAsk, ypBid,
+      buffAsk: num(raw.buff_ask, null),
+      c5Ask: num(raw.c5_ask, null),
+      ecoAsk: num(raw.eco_ask, null),
+      csfloatAsk: num(raw.csfloat_ask, null),
+      steamAsk: num(raw.steam_ask, null),
+      cnVsCsfloatPct: num(raw.cn_vs_csfloat_pct, null),
+      cnVsCsfloatLabel: String(raw.cn_vs_csfloat_label || '').trim(),
+      spreadPct,
+      maxCnBid, minCnAsk, bidAskRatio, nearBuy5, nearBuy10, domSell, demandTightness, demandState,
+      vol24h: num(raw.vol_24h, 0),
+      amount24h: num(raw.amount_24h, 0),
+      totalSell,
+      vol14, vol30,
+      realTurn14, realTurn30,
+      origTurn30: num(raw.turn_30d_pct, null),
+      topPlatform: String(raw.top_platform || '').trim(),
+      topPlatShare: num(raw.top_platform_sell_share, null),
+      uuShare, uuShare9p, uu14, uu30,
+      sell7, sell14, sell30, sell60, sell90,
+      supplyNow: num(raw.supply_now, null),
+      supply90Chg: num(raw.supply_90d_chg_pct, null),
+      chg1, chg7, chg30, chg60,
+      ma5: num(raw.ma5, null),
+      ma10: num(raw.ma10, null),
+      ma30: num(raw.ma30, null),
+      bias5: num(raw.bias_ma5_pct, null),
+      bias10: num(raw.bias_ma10_pct, null),
+      bias30: num(raw.bias_ma30_pct, null),
+      maAlign: String(raw.ma_alignment || '').trim(),
+      avgCost: num(raw.avg_cost, null),
+      profitRatio: num(raw.profit_ratio, null),
+      low14: num(raw.recent_14d_low, null),
+      high14: num(raw.recent_14d_high, null),
+      targetZone: String(raw.target_buy_zone_xmas || '').trim(),
+      delistRatio14: num(raw.delist_vs_vol_ratio_14d, null),
+      zeroSpikes: num(raw.zero_vol_spikes_7d, 0),
+      isOwned: holdingSet.has(id),
+      fpUrl: /^\d+$/.test(id) ? ('https://www.firepulse.com.cn/cs2/' + id) : '#'
+    };
+  }
+
+  // State
+  const runs = [];
+  let currentRunIdx = 0;
+  let currentTab = 'table';
+  let sortCol = 'amount24h';
+  let sortAsc = false;
+  let activePreset = 'all_clean';
+  let filteredItems = [];
+  let drawerItem = null;
+  let radarPoints = [];
+
+  const filterState = {
+    q: '',
+    buckets: new Set(['A', 'B', 'C']),
+    wears: new Set(['崭新出厂', '略有磨损', '久经沙场', '无磨损']),
+    sectorGroup: '',
+    hideControl: true,
+    hideCharms: true,
+    onlyStar: false,
+    minPx: null,
+    maxPx: null,
+    minAmt: null,
+    maxUU: null,
+    maxTurn: null,
+    minBidAsk: null,
+    minDemand: null,
+    role: '',
+    chip: ''
+  };
+
+  function addRun(runObj, selectIt = false) {
+    const parsed = parseCSV(runObj.csvText || '');
+    const items = parsed.map((r, i) => normalizeRow(r, i, runObj.demandMap || null));
+    const entry = {
+      id: runObj.id || ('import_' + Date.now()),
+      label: runObj.label || runObj.csvFile || '手动导入',
+      version: runObj.version || (parsed[0] && 'sector_group' in parsed[0] ? 'V3' : (parsed[0] && 'chip_state' in parsed[0] ? 'V2' : 'V1')),
+      updatedAt: runObj.updatedAt || new Date().toLocaleString('zh-CN'),
+      csvFile: runObj.csvFile || '',
+      reportFile: runObj.reportFile || '',
+      reportText: runObj.reportText || '',
+      items
+    };
+    runs.push(entry);
+    rebuildRunSelect();
+    if (selectIt) {
+      currentRunIdx = runs.length - 1;
+      document.getElementById('runSelect').value = String(currentRunIdx);
+      renderAll();
+    }
+  }
+
+  function rebuildRunSelect() {
+    const sel = document.getElementById('runSelect');
+    sel.innerHTML = '';
+    runs.forEach((r, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = `${r.label} · ${r.items.length}条`;
+      sel.appendChild(opt);
+    });
+    if (runs.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '-1';
+      opt.textContent = '暂无跑批（请拖入或导入 CSV）';
+      sel.appendChild(opt);
+    } else {
+      sel.value = String(currentRunIdx);
+    }
+  }
+
+  // Sync UI filter controls from filterState
+  function syncFilterUI() {
+    document.getElementById('qInput').value = filterState.q;
+    document.getElementById('hideControlChk').checked = filterState.hideControl;
+    document.getElementById('hideCharmsChk').checked = filterState.hideCharms;
+    document.getElementById('onlyStarChk').checked = filterState.onlyStar;
+    document.getElementById('minPx').value = filterState.minPx ?? '';
+    document.getElementById('maxPx').value = filterState.maxPx ?? '';
+    document.getElementById('minAmt').value = filterState.minAmt ?? '';
+    document.getElementById('maxUU').value = filterState.maxUU ?? '';
+    document.getElementById('maxTurn').value = filterState.maxTurn ?? '';
+    document.getElementById('minBidAsk').value = filterState.minBidAsk ?? '';
+    document.getElementById('minDemand').value = filterState.minDemand ?? '';
+    document.getElementById('roleSelect').value = filterState.role;
+    document.getElementById('sectorSelect').value = filterState.sectorGroup;
+    document.getElementById('chipSelect').value = filterState.chip;
+
+    document.querySelectorAll('[data-bucket]').forEach(el => {
+      const b = el.dataset.bucket;
+      el.classList.remove('on-a', 'on-b', 'on-c', 'on-x');
+      if (filterState.buckets.has(b)) el.classList.add('on-' + b.toLowerCase());
+    });
+    document.querySelectorAll('[data-wear]').forEach(el => {
+      el.classList.toggle('on', filterState.wears.has(el.dataset.wear));
+    });
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.preset === activePreset);
+    });
+  }
+
+  function applyPreset(name) {
+    activePreset = name;
+    filterState.q = '';
+    filterState.onlyStar = false;
+    filterState.hideControl = true;
+    filterState.minPx = null; filterState.maxPx = null;
+    filterState.minAmt = null; filterState.maxUU = null; filterState.maxTurn = null;
+    filterState.minBidAsk = null; filterState.minDemand = null;
+    filterState.role = ''; filterState.chip = ''; filterState.sectorGroup = '';
+
+    if (name === 'galama_sweep') {
+      filterState.buckets = new Set(['A', 'B', 'C']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场', '无磨损']);
+      filterState.minBidAsk = 0.90;
+      filterState.minAmt = 1500;
+      filterState.minDemand = 0.15;
+      sortCol = 'demandTightness'; sortAsc = false;
+    } else if (name === 'under_1000') {
+      filterState.buckets = new Set(['A', 'B', 'C']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场', '无磨损']);
+      filterState.maxPx = 1000;
+      sortCol = 'demandTightness'; sortAsc = false;
+    } else if (name === 'over_1000') {
+      filterState.buckets = new Set(['A', 'B', 'C']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场', '无磨损']);
+      filterState.minPx = 1000;
+      sortCol = 'demandTightness'; sortAsc = false;
+    } else if (name === 'short_swing') {
+      filterState.buckets = new Set(['A', 'B']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场']);
+      filterState.minPx = 50; filterState.maxPx = 450;
+      filterState.minAmt = 3000;
+      filterState.maxTurn = 250;
+      filterState.role = 'NO_FODDER';
+      sortCol = 'amount24h'; sortAsc = false;
+    } else if (name === 'pure_lock') {
+      filterState.buckets = new Set(['A', 'B']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场']);
+      filterState.maxUU = 52;
+      filterState.maxTurn = 250;
+      filterState.chip = '真四周期纯锁仓';
+      sortCol = 'sell30'; sortAsc = true;
+    } else if (name === 'xmas_dip') {
+      filterState.buckets = new Set(['B']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场']);
+      filterState.minAmt = 1500;
+      filterState.maxTurn = 260;
+      filterState.role = 'NO_FODDER';
+      sortCol = 'amount24h'; sortAsc = false;
+    } else if (name === 'fake_wall') {
+      filterState.buckets = new Set(['A', 'B', 'C', 'X']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场']);
+      filterState.hideControl = false;
+      filterState.chip = 'FAKE_WALL';
+      sortCol = 'chg7'; sortAsc = false;
+    } else if (name === 'starred') {
+      filterState.buckets = new Set(['A', 'B', 'C', 'X']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场', '无磨损', '破损不堪', '战痕累累']);
+      filterState.hideControl = false;
+      filterState.onlyStar = true;
+      sortCol = 'amount24h'; sortAsc = false;
+    } else if (name === 'all_clean') {
+      filterState.buckets = new Set(['A', 'B', 'C']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场', '无磨损']);
+      sortCol = 'amount24h'; sortAsc = false;
+    } else if (name === 'all_raw') {
+      filterState.buckets = new Set(['A', 'B', 'C', 'X']);
+      filterState.wears = new Set(['崭新出厂', '略有磨损', '久经沙场', '无磨损', '破损不堪', '战痕累累']);
+      filterState.hideControl = false;
+      filterState.hideCharms = false;
+      sortCol = 'amount24h'; sortAsc = false;
+    }
+    syncFilterUI();
+    renderAll();
+  }
+
+  function filterItems(items) {
+    const q = filterState.q.trim().toLowerCase();
+    return items.filter(it => {
+      if (filterState.hideControl && it.isControl) return false;
+      if (filterState.hideCharms && it.name.includes('挂件')) return false;
+      if (filterState.onlyStar && !starredSet.has(it.id)) return false;
+      if (!filterState.buckets.has(it.bucketKey)) return false;
+      if (filterState.sectorGroup && it.sectorGroup !== filterState.sectorGroup) return false;
+      if (it.wear && !filterState.wears.has(it.wear)) return false;
+      if (filterState.minPx !== null && it.refPrice < filterState.minPx) return false;
+      if (filterState.maxPx !== null && it.refPrice > filterState.maxPx) return false;
+      if (filterState.minAmt !== null && it.amount24h < filterState.minAmt) return false;
+      if (filterState.maxUU !== null && it.uuShare !== null && it.uuShare > filterState.maxUU) return false;
+      if (filterState.maxTurn !== null && it.realTurn30 > filterState.maxTurn) return false;
+      if (filterState.minBidAsk !== null && (it.bidAskRatio === null || it.bidAskRatio < filterState.minBidAsk)) return false;
+      if (filterState.minDemand !== null && (it.demandTightness === null || it.demandTightness < filterState.minDemand)) return false;
+      if (activePreset === 'galama_sweep' && (it.chipState === 'UU放量砸盘' || it.chipState === '做T内卷' || it.chipState === '疑似ECO假缩量')) return false;
+      if (filterState.role === 'NO_FODDER' && it.tradeupRole === '纯冷门炼金炉料') return false;
+      else if (filterState.role && filterState.role !== 'NO_FODDER' && it.tradeupRole !== filterState.role) return false;
+      if (filterState.chip === 'FAKE_WALL' && !it.fakeWallSuspect) return false;
+      else if (filterState.chip && filterState.chip !== 'FAKE_WALL' && it.chipState !== filterState.chip) return false;
+      if (q) {
+        const hay = (it.name + ' ' + it.sourceName + ' ' + it.weapon + ' ' + it.wear + ' ' + it.bucketReason + ' ' + it.upperTierSummary).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function sortItems(items) {
+    const copy = items.slice();
+    copy.sort((a, b) => {
+      let va = a[sortCol], vb = b[sortCol];
+      if (typeof va === 'string' || typeof vb === 'string') {
+        va = String(va || ''); vb = String(vb || '');
+        return sortAsc ? va.localeCompare(vb, 'zh-CN') : vb.localeCompare(va, 'zh-CN');
+      }
+      const na = (va === null || va === undefined || !Number.isFinite(va)) ? (sortAsc ? 1e15 : -1e15) : va;
+      const nb = (vb === null || vb === undefined || !Number.isFinite(vb)) ? (sortAsc ? 1e15 : -1e15) : vb;
+      return sortAsc ? (na - nb) : (nb - na);
+    });
+    return copy;
+  }
+
+  function chipClass(cs) {
+    if (cs === '真四周期纯锁仓') return 'cs-lock';
+    if (cs === '缩量抬升' || cs === '活跃去库') return 'cs-lift';
+    if (cs === '筹码回流') return 'cs-warn';
+    if (cs === 'UU放量砸盘') return 'cs-dump';
+    if (cs === '做T内卷' || cs === '疑似ECO假缩量') return 'cs-ttrade';
+    return 'cs-neutral';
+  }
+
+  function roleClass(r) {
+    if (r === '顶层上级' || r === '纯绝版终点') return 'role-top';
+    if (r === '主战双属性') return 'role-dual';
+    if (r === '五合一金池炉料') return 'cs-lift';
+    return 'role-fodder';
+  }
+
+  function p4Html(v) {
+    if (v === null || v === undefined || !Number.isFinite(v)) return '<span class="p4-cell muted">-</span>';
+    const cls = v <= -5 ? 'p4-shrink' : (v >= 5 ? 'p4-grow' : '');
+    const s = (v > 0 ? '+' : '') + Math.round(v) + '%';
+    return `<span class="p4-cell ${cls}">${s}</span>`;
+  }
+
+  function renderKPIs(run, items) {
+    document.getElementById('starBtnCount').textContent = String(starredSet.size);
+    document.getElementById('kpiStar').textContent = String(starredSet.size);
+    if (!run) {
+      document.getElementById('kpiCount').textContent = '0 / 0';
+      return;
+    }
+    const bswwTotal = run.items.filter(x => x.wear === '战痕累累' || x.wear === '破损不堪').length;
+    document.getElementById('runMetaBadge').textContent = `${run.version} · 更新 ${run.updatedAt}`;
+    document.getElementById('kpiCount').textContent = `${items.length} / ${run.items.length}`;
+    document.getElementById('kpiWearHint').textContent = `总池含战痕/破损 ${bswwTotal} 条 · 点行看详情`;
+
+    if (items.length === 0) {
+      ['kpiPrice', 'kpiPriceRange', 'kpiTurn', 'kpiUU', 'kpiUUSub', 'kpiAmt', 'kpiZeroVol'].forEach(id => {
+        document.getElementById(id).textContent = '-';
+      });
+      return;
+    }
+    const prices = items.map(x => x.refPrice).sort((a, b) => a - b);
+    const medPx = prices[Math.floor(prices.length / 2)];
+    document.getElementById('kpiPrice').textContent = fmtYuan(medPx);
+    document.getElementById('kpiPriceRange').textContent = `${fmtYuan(prices[0])} ~ ${fmtYuan(prices[prices.length - 1])}`;
+
+    const avgTurn = items.reduce((s, x) => s + x.realTurn30, 0) / items.length;
+    document.getElementById('kpiTurn').textContent = avgTurn.toFixed(1) + '%';
+
+    const uuVals = items.filter(x => x.uuShare !== null).map(x => x.uuShare);
+    const avgUU = uuVals.length ? (uuVals.reduce((s, x) => s + x, 0) / uuVals.length) : null;
+    document.getElementById('kpiUU').textContent = avgUU !== null ? avgUU.toFixed(1) + '%' : '-';
+    const highUU = uuVals.filter(x => x >= 55).length;
+    document.getElementById('kpiUUSub').textContent = `其中 UU ≥55% 有 ${highUU} 条`;
+
+    const totAmt = items.reduce((s, x) => s + x.amount24h, 0);
+    const zeroCnt = items.filter(x => x.amount24h <= 0).length;
+    document.getElementById('kpiAmt').textContent = fmtYuan(totAmt);
+    document.getElementById('kpiZeroVol').textContent = `含 24h 零成交 ${zeroCnt} 条`;
+  }
+
+  function renderTable(items) {
+    const tb = document.getElementById('tableBody');
+    document.querySelectorAll('thead th.sortable').forEach(th => {
+      th.classList.toggle('sorted', th.dataset.sort === sortCol);
+    });
+    if (items.length === 0) {
+      tb.innerHTML = '<tr><td colspan="13" class="empty-state">当前筛选条件下没有匹配标的喵~ 试试放宽右侧条件或点击上方一键预设！</td></tr>';
+      return;
+    }
+    const html = items.map((it, idx) => {
+      const starOn = starredSet.has(it.id);
+      const ownedHtml = it.isOwned ? '<span class="owned-pill">已持仓</span>' : '';
+      const ctlHtml = it.isControl ? '<span class="ctl-pill">V1对照</span>' : '';
+      const dropHtml = (it.supply90Chg !== null && it.supply90Chg > 2.5 && it.sectorGroup !== 'S3_探员') ? `<span class="pill cs-warn" style="margin-left:4px;font-size:10px;" title="近90日存世量增速 > 2.5%，仍在常规掉落/增发中">在掉+${it.supply90Chg.toFixed(1)}%</span>` : '';
+      const fakeHtml = (it.fakeWallSuspect ? '<div><span class="pill cs-fake" style="margin-top:2px;">疑似假在售</span></div>' : '') + (it.ratSuspect ? `<div><span class="pill cs-warn" style="margin-top:2px;">老鼠仓:${esc(it.ratSuspect)}</span></div>` : '');
+      const turnCls = it.realTurn30 >= 280 ? 'up' : (it.realTurn30 <= 120 ? 'down' : '');
+      const uuCls = it.uuShare !== null && it.uuShare >= 55 ? 'up' : (it.uuShare !== null && it.uuShare <= 38 ? 'down' : '');
+      const c7Cls = it.chg7 > 0 ? 'up' : (it.chg7 < 0 ? 'down' : '');
+      const c30Cls = it.chg30 > 0 ? 'up' : (it.chg30 < 0 ? 'down' : '');
+      const spreadStr = it.spreadPct !== null ? `差${it.spreadPct.toFixed(1)}%` : '';
+      const uuText = it.uuShare !== null ? `${it.uuShare.toFixed(1)}%` : '-';
+      const uuSub = it.uu14 !== null ? `14d ${fmtSigned(it.uu14, 1)}` : (it.uuShare9p !== null ? `9p ${it.uuShare9p.toFixed(1)}%` : '');
+      const dCls = it.demandState === '极紧扫货' ? 'cs-lock' : (it.demandState === '近端托底' ? 'cs-lift' : ((it.demandState === '价差偏大' || it.demandState === '低量防假') ? 'cs-warn' : 'cs-neutral'));
+      const dText = it.demandTightness !== null ? it.demandTightness.toFixed(2) : '-';
+      const baText = it.bidAskRatio !== null ? `${(it.bidAskRatio * 100).toFixed(0)}%` : '-';
+      const dSub = it.nearBuy10 !== null ? `买${it.nearBuy10} · 买/卖${baText}` : `买/卖${baText}`;
+      const shortZone = it.targetZone ? it.targetZone.replace('第一观察位 ', '').replace(' / 理想接针位 ', ' / ').replace('MA5~MA10 ', '').replace('支撑~MA30 抄底位 ', '') : '-';
+
+      return `<tr data-idx="${idx}">
+        <td class="ctr"><button class="star-btn ${starOn ? 'starred' : ''}" data-star="${esc(it.id)}" title="加入/移出我的自选篮">${starOn ? '★' : '☆'}</button></td>
+        <td class="ctr"><span class="pill b-${it.bucketKey}">${it.bucketKey}</span></td>
+        <td>
+          <div><a href="${esc(it.fpUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--text);font-weight:600;">${esc(it.name)}</a>${ownedHtml}${ctlHtml}${dropHtml}</div>
+          <div class="sub">${it.sectorGroup ? esc(it.sectorGroup) + ' · ' : ''}${esc(it.sourceName || '-')} · ${esc(it.wear || '-')} ${it.rarity ? '· ' + esc(it.rarity) : ''}</div>
+        </td>
+        <td class="num">
+          <div style="font-weight:600;">¥${it.refPrice.toFixed(it.refPrice >= 100 ? 1 : 2)}</div>
+          <div class="sub">UU ${it.ypAsk ? '¥' + it.ypAsk.toFixed(0) : '-'}/${it.ypBid ? '¥' + it.ypBid.toFixed(0) : '-'} ${spreadStr}</div>
+        </td>
+        <td class="num">
+          <div>${it.amount24h > 0 ? fmtYuan(it.amount24h) : '<span class="warn-txt">¥0</span>'}</div>
+          <div class="sub">${it.vol24h} 件 · 卖${it.totalSell}</div>
+        </td>
+        <td class="num ${turnCls}">
+          <div style="font-weight:600;">${it.realTurn30.toFixed(1)}%</div>
+          <div class="sub">14d ${it.realTurn14.toFixed(0)}%</div>
+        </td>
+        <td class="num" title="买一价下5%内:${it.nearBuy5 ?? '-'} / 5%~10%内:${it.nearBuy10 ?? '-'} / 国内在售:${it.domSell ?? '-'}">
+          <div style="font-weight:600;">${dText} <span class="pill ${dCls}" style="font-size:10px;padding:1px 5px;">${esc(it.demandState)}</span></div>
+          <div class="sub">${dSub}</div>
+        </td>
+        <td class="num ${uuCls}">
+          <div style="font-weight:600;">${uuText}</div>
+          <div class="sub">${uuSub}</div>
+        </td>
+        <td class="ctr"><div class="p4-row">${p4Html(it.sell7)}${p4Html(it.sell14)}${p4Html(it.sell30)}${p4Html(it.sell60)}</div></td>
+        <td class="num">
+          <div><span class="${c7Cls}">${fmtSigned(it.chg7, 1)}</span> / <span class="${c30Cls}">${fmtSigned(it.chg30, 1)}</span></div>
+          <div class="sub">日 ${fmtSigned(it.chg1, 1)} · 乖10 ${fmtSigned(it.bias10, 1)}</div>
+        </td>
+        <td class="ctr"><span class="pill ${chipClass(it.chipState)}">${esc(it.chipState)}</span>${fakeHtml}</td>
+        <td class="ctr"><span class="pill ${roleClass(it.tradeupRole)}">${esc(it.tradeupRole)}</span></td>
+        <td style="max-width:190px;font-size:11.5px;color:var(--muted);">${esc(shortZone)}</td>
+      </tr>`;
+    }).join('');
+    tb.innerHTML = html;
+  }
+
+  // Scatter Radar (Native Canvas)
+  function renderRadar(items) {
+    const canvas = document.getElementById('radarCanvas');
+    const box = canvas.parentElement;
+    const dpr = window.devicePixelRatio || 1;
+    const w = box.clientWidth || 900;
+    const h = box.clientHeight || 520;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const mode = document.getElementById('radarMode').value;
+    const pad = { l: 58, r: 28, t: 26, b: 44 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+
+    const pts = [];
+    let xLabel = '', yLabel = '';
+    items.forEach(it => {
+      let xv = null, yv = null;
+      if (mode === 'shrink_vs_gain') {
+        xv = it.sell30; yv = it.chg30;
+        xLabel = '30日在售变化 %（越靠左缩量越狠）'; yLabel = '30日涨幅 %（越靠下越滞涨）';
+      } else if (mode === 'bias_vs_turn') {
+        xv = it.bias10; yv = it.realTurn30;
+        xLabel = '乖离 MA10 %（越靠左越贴均线）'; yLabel = '真 30日换手率 %（越靠下越锁仓）';
+      } else if (mode === 'demand_vs_uu') {
+        xv = it.uuShare; yv = it.demandTightness;
+        xLabel = 'UU 占比 %（越靠左越远离做T）'; yLabel = '近端求购紧度（越高越抢筹）';
+      } else {
+        xv = it.uuShare; yv = it.sell14;
+        xLabel = 'UU 占比 %（越靠左越远离国内做T）'; yLabel = '14日在售变化 %（越靠下越缩量）';
+      }
+      if (xv !== null && yv !== null && Number.isFinite(xv) && Number.isFinite(yv)) {
+        // Clamp extreme outliers slightly for visual sanity
+        const xc = Math.max(-100, Math.min(200, xv));
+        const yc = Math.max(-60, Math.min(450, yv));
+        pts.push({ it, xv: xc, yv: yc, rawX: xv, rawY: yv });
+      }
+    });
+
+    if (pts.length === 0) {
+      ctx.fillStyle = '#8b99b0'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('当前筛选结果暂无可绘制坐标点', w / 2, h / 2);
+      radarPoints = [];
+      return;
+    }
+
+    let minX = Math.min(...pts.map(p => p.xv)), maxX = Math.max(...pts.map(p => p.xv));
+    let minY = Math.min(...pts.map(p => p.yv)), maxY = Math.max(...pts.map(p => p.yv));
+    const dx = Math.max(10, (maxX - minX) * 0.12);
+    const dy = mode === 'demand_vs_uu' ? Math.max(0.05, (maxY - minY) * 0.12) : Math.max(10, (maxY - minY) * 0.12);
+    minX -= dx; maxX += dx; minY -= dy; maxY += dy;
+
+    const toX = v => pad.l + ((v - minX) / (maxX - minX)) * pw;
+    const toY = v => pad.t + ph - ((v - minY) / (maxY - minY)) * ph;
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(42,52,71,0.75)';
+    ctx.lineWidth = 1;
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#8b99b0';
+    for (let i = 0; i <= 5; i++) {
+      const gx = minX + (maxX - minX) * (i / 5);
+      const px = toX(gx);
+      ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillText(Math.round(gx) + '%', px, pad.t + ph + 16);
+
+      const gy = minY + (maxY - minY) * (i / 5);
+      const py = toY(gy);
+      ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+      ctx.textAlign = 'right';
+      ctx.fillText(mode === 'demand_vs_uu' ? gy.toFixed(2) : (Math.round(gy) + '%'), pad.l - 8, py + 4);
+    }
+
+    // Zero reference axes
+    ctx.strokeStyle = 'rgba(227,179,65,0.45)';
+    ctx.setLineDash([5, 4]);
+    if (minX < 0 && maxX > 0) {
+      const zx = toX(0); ctx.beginPath(); ctx.moveTo(zx, pad.t); ctx.lineTo(zx, pad.t + ph); ctx.stroke();
+    }
+    if (minY < 0 && maxY > 0) {
+      const zy = toY(0); ctx.beginPath(); ctx.moveTo(pad.l, zy); ctx.lineTo(pad.l + pw, zy); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Axis titles
+    ctx.fillStyle = '#9bcaff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(xLabel, pad.l + pw / 2, h - 8);
+    ctx.save();
+    ctx.translate(15, pad.t + ph / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(yLabel, 0, 0);
+    ctx.restore();
+
+    const colors = { A: '#3fb950', B: '#58a6ff', C: '#bc8cff', X: '#f85149' };
+    radarPoints = pts.map(p => {
+      const cx = toX(p.xv), cy = toY(p.yv);
+      const r = Math.max(5, Math.min(18, 4.5 + Math.log10(Math.max(100, p.it.amount24h)) * 2.5));
+      const col = colors[p.it.bucketKey] || '#8b99b0';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = col + '99';
+      ctx.fill();
+      ctx.lineWidth = starredSet.has(p.it.id) ? 2.5 : 1.2;
+      ctx.strokeStyle = starredSet.has(p.it.id) ? '#f2cc60' : col;
+      ctx.stroke();
+
+      // Label big/starred dots
+      if (r >= 11 || starredSet.has(p.it.id)) {
+        const shortNm = p.it.name.replace(/\s*\(.*?\)\s*/g, '').replace(/^[^|]+\|\s*/, '');
+        ctx.fillStyle = '#e6edf7';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(shortNm, cx + r + 3, cy + 4);
+      }
+      return { cx, cy, r, it: p.it, rawX: p.rawX, rawY: p.rawY };
+    });
+  }
+
+  // Lightweight Markdown renderer for report tab
+  function renderMarkdown(md) {
+    const el = document.getElementById('reportBody');
+    if (!md || !md.trim()) {
+      el.innerHTML = '<div class="empty-state">当前跑批没有附带 Markdown 研报文件（也可以直接拖入 .md 文件查看喵~）</div>';
+      return;
+    }
+    const lines = md.replace(/\r\n/g, '\n').split('\n');
+    let out = '', inList = false, inTable = false, tableRows = [];
+
+    function flushList() { if (inList) { out += '</ul>'; inList = false; } }
+    function inlineFmt(s) {
+      return esc(s)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    }
+    function flushTable() {
+      if (!inTable) return;
+      if (tableRows.length >= 2) {
+        out += '<div class="table-wrap"><table><thead><tr>';
+        tableRows[0].forEach(c => { out += '<th>' + inlineFmt(c) + '</th>'; });
+        out += '</tr></thead><tbody>';
+        for (let i = 2; i < tableRows.length; i++) {
+          out += '<tr>';
+          tableRows[i].forEach(c => { out += '<td>' + inlineFmt(c) + '</td>'; });
+          out += '</tr>';
+        }
+        out += '</tbody></table></div>';
+      }
+      inTable = false; tableRows = [];
+    }
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (line.startsWith('|') && line.endsWith('|')) {
+        flushList();
+        inTable = true;
+        tableRows.push(line.slice(1, -1).split('|').map(x => x.trim()));
+        continue;
+      } else {
+        flushTable();
+      }
+      if (!line) { flushList(); continue; }
+      if (line.startsWith('### ')) { flushList(); out += '<h3>' + inlineFmt(line.slice(4)) + '</h3>'; }
+      else if (line.startsWith('## ')) { flushList(); out += '<h2>' + inlineFmt(line.slice(3)) + '</h2>'; }
+      else if (line.startsWith('# ')) { flushList(); out += '<h1>' + inlineFmt(line.slice(2)) + '</h1>'; }
+      else if (line.startsWith('> ')) { flushList(); out += '<blockquote>' + inlineFmt(line.slice(2)) + '</blockquote>'; }
+      else if (line.startsWith('- ') || line.startsWith('* ')) {
+        if (!inList) { out += '<ul>'; inList = true; }
+        out += '<li>' + inlineFmt(line.slice(2)) + '</li>';
+      } else if (/^\d+\.\s+/.test(line)) {
+        if (!inList) { out += '<ul>'; inList = true; }
+        out += '<li>' + inlineFmt(line) + '</li>';
+      } else if (line === '---') {
+        flushList(); out += '<hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">';
+      } else {
+        flushList(); out += '<p>' + inlineFmt(line) + '</p>';
+      }
+    }
+    flushList(); flushTable();
+    el.innerHTML = out;
+  }
+
+  // Detail Drawer
+  function openDrawer(it) {
+    drawerItem = it;
+    document.getElementById('dName').textContent = it.name;
+    document.getElementById('dSub').textContent = `${it.sourceName || '-'} · ${it.wear || '-'} · ${it.rarity || '-'} · ${it.isDiscontinued || ''}`;
+    document.getElementById('dFpLink').href = it.fpUrl;
+    updateDrawerStarBtn();
+
+    const plats = [
+      ['悠悠卖一 / 买一', it.ypAsk ? `¥${it.ypAsk.toFixed(2)} / 买一 ¥${it.ypBid ? it.ypBid.toFixed(2) : '-'} ${it.spreadPct !== null ? `(价差 ${it.spreadPct.toFixed(1)}%)` : ''}` : '-'],
+      ['BUFF 卖一', it.buffAsk ? `¥${it.buffAsk.toFixed(2)}` : '-'],
+      ['C5GAME 卖一', it.c5Ask ? `¥${it.c5Ask.toFixed(2)}` : '-'],
+      ['ECO 卖一', it.ecoAsk ? `¥${it.ecoAsk.toFixed(2)}` : '-'],
+      ['CSFloat 外网', it.csfloatAsk ? `¥${it.csfloatAsk.toFixed(2)} (${it.cnVsCsfloatLabel || ''} ${fmtSigned(it.cnVsCsfloatPct, 1)})` : '-'],
+      ['Steam 市场', it.steamAsk ? `¥${it.steamAsk.toFixed(2)}` : '-']
+    ];
+
+    const origTurnNote = it.origTurn30 !== null ? ` (CSV原列:${it.origTurn30}%)` : '';
+    document.getElementById('dContent').innerHTML = `
+      <div class="d-sec">
+        <div class="d-title">1. 核心体检与归类</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <span class="pill b-${it.bucketKey}">${esc(it.bucketRaw || it.bucketKey)}</span>
+          <span class="pill ${chipClass(it.chipState)}">${esc(it.chipState)}</span>
+          <span class="pill ${roleClass(it.tradeupRole)}">${esc(it.tradeupRole)}</span>
+          ${it.fakeWallSuspect ? '<span class="pill cs-fake">疑似高价假在售(增售不跌)</span>' : ''}
+          ${it.sectorGroup ? `<span class="pill cs-neutral">${esc(it.sectorGroup)}</span>` : ''}
+          ${it.ratSuspect ? `<span class="pill cs-warn">老鼠仓核查:${esc(it.ratSuspect)}</span>` : ''}
+          ${it.isOwned ? '<span class="owned-pill" style="font-size:11px;padding:2px 7px;">⭐ 你当前已持有</span>' : ''}
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">归类依据：${esc(it.bucketReason || '-')}</div>
+        ${it.redLines ? `<div style="font-size:12px;color:var(--up);">触发红线：${esc(it.redLines)}</div>` : ''}
+        ${it.bWarning ? `<div style="font-size:12px;color:var(--warn);">风险提示：${esc(it.bWarning)}</div>` : ''}
+      </div>
+
+      <div class="d-sec">
+        <div class="d-title">2. 换手率、UU 集中度与四周期在售</div>
+        <div class="d-grid">
+          <div class="d-kv"><div class="k">真 30d 在售换手率</div><div class="v">${it.realTurn30.toFixed(1)}% <span class="sub">14d ${it.realTurn14.toFixed(1)}%${origTurnNote}</span></div></div>
+          <div class="d-kv"><div class="k">UU 占比 (4平台 / 9平台)</div><div class="v">${it.uuShare !== null ? it.uuShare.toFixed(1) + '%' : '-'} / ${it.uuShare9p !== null ? it.uuShare9p.toFixed(1) + '%' : '-'}</div></div>
+          <div class="d-kv"><div class="k">UU 14d / 30d 货量变化</div><div class="v">${fmtSigned(it.uu14, 1)} / ${fmtSigned(it.uu30, 1)}</div></div>
+          <div class="d-kv"><div class="k">防假求购 · 近端紧度(5%/10%)</div><div class="v">${it.demandTightness !== null ? it.demandTightness.toFixed(3) : '-'} (${esc(it.demandState)}) <span class="sub">5%内:${it.nearBuy5 ?? '-'} / 10%内:${it.nearBuy10 ?? '-'} / 国内卖:${it.domSell ?? '-'}</span></div></div>
+          <div class="d-kv"><div class="k">买一/卖一比（四平台）</div><div class="v">${it.bidAskRatio !== null ? (it.bidAskRatio * 100).toFixed(1) + '%' : '-'} <span class="sub">买一${it.maxCnBid ? '¥'+it.maxCnBid.toFixed(2) : '-'} / 卖一${it.minCnAsk ? '¥'+it.minCnAsk.toFixed(2) : '-'}</span></div></div>
+          <div class="d-kv"><div class="k">第一在售平台</div><div class="v">${esc(it.topPlatform || '-')} (${it.topPlatShare !== null ? ((it.topPlatShare <= 1 ? it.topPlatShare * 100 : it.topPlatShare).toFixed(1) + '%') : '-'})</div></div>
+          <div class="d-kv"><div class="k">全网在售 7d / 14d</div><div class="v">${fmtSigned(it.sell7, 1)} / ${fmtSigned(it.sell14, 1)}</div></div>
+          <div class="d-kv"><div class="k">全网在售 30d / 60d / 90d</div><div class="v">${fmtSigned(it.sell30, 1)} / ${fmtSigned(it.sell60, 1)} / ${fmtSigned(it.sell90, 1)}</div></div>
+          <div class="d-kv"><div class="k">24h 成交额 / 件数 / 全网卖单</div><div class="v">${fmtYuan(it.amount24h)} · ${it.vol24h}件 · 卖${it.totalSell}</div></div>
+          <div class="d-kv"><div class="k">存世量 / 90天增速</div><div class="v">${it.supplyNow !== null ? it.supplyNow.toLocaleString() : '-'} (${fmtSigned(it.supply90Chg, 2)})</div></div>
+        </div>
+      </div>
+
+      <div class="d-sec">
+        <div class="d-title">3. 均线、成本分布与圣诞回踩锚点</div>
+        <div class="d-grid">
+          <div class="d-kv"><div class="k">涨跌 (今日 / 7d / 30d / 60d)</div><div class="v">${fmtSigned(it.chg1,1)} / ${fmtSigned(it.chg7,1)} / ${fmtSigned(it.chg30,1)} / ${fmtSigned(it.chg60,1)}</div></div>
+          <div class="d-kv"><div class="k">MA5 / MA10 / MA30 (${esc(it.maAlign || '-')})</div><div class="v">${it.ma5 ? '¥'+it.ma5.toFixed(1) : '-'} / ${it.ma10 ? '¥'+it.ma10.toFixed(1) : '-'} / ${it.ma30 ? '¥'+it.ma30.toFixed(1) : '-'}</div></div>
+          <div class="d-kv"><div class="k">乖离 MA5 / MA10 / MA30</div><div class="v">${fmtSigned(it.bias5,1)} / ${fmtSigned(it.bias10,1)} / ${fmtSigned(it.bias30,1)}</div></div>
+          <div class="d-kv"><div class="k">持仓均价 / 获利盘比例</div><div class="v">${it.avgCost ? '¥'+it.avgCost.toFixed(1) : '-'} / ${it.profitRatio !== null ? it.profitRatio.toFixed(1) + '%' : '-'}</div></div>
+          <div class="d-kv"><div class="k">近14日最低 ~ 最高</div><div class="v">${it.low14 ? '¥'+it.low14.toFixed(1) : '-'} ~ ${it.high14 ? '¥'+it.high14.toFixed(1) : '-'}</div></div>
+          <div class="d-kv"><div class="k">14d净撤单/成交比 · 凌晨插针</div><div class="v">${it.delistRatio14 !== null ? it.delistRatio14.toFixed(2) : '-'} · ${it.zeroSpikes} 次</div></div>
+        </div>
+        <div style="margin-top:8px;padding:8px 10px;background:var(--panel2);border-radius:7px;border:1px solid var(--border);font-size:12px;">
+          <strong style="color:#9bcaff;">圣诞回踩参考：</strong>${esc(it.targetZone || '-')}
+        </div>
+      </div>
+
+      <div class="d-sec">
+        <div class="d-title">4. 九平台比价盘口</div>
+        <div style="background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 10px;">
+          ${plats.map(([k, v]) => `<div class="plat-bar"><span class="muted">${k}</span><span>${esc(v)}</span></div>`).join('')}
+        </div>
+      </div>
+
+      <div class="d-sec">
+        <div class="d-title">5. 炼金同池上级穿透信息</div>
+        <div style="background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;color:#d6e0f0;word-break:break-word;">
+          ${esc(it.upperTierSummary || '无记录（V1 跑批或无更高品级枪皮）')}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('drawerMask').classList.add('open');
+    document.getElementById('detailDrawer').classList.add('open');
+  }
+
+  function closeDrawer() {
+    document.getElementById('drawerMask').classList.remove('open');
+    document.getElementById('detailDrawer').classList.remove('open');
+    drawerItem = null;
+  }
+
+  function updateDrawerStarBtn() {
+    if (!drawerItem) return;
+    const on = starredSet.has(drawerItem.id);
+    document.getElementById('dStarBtn').textContent = on ? '★ 已收藏' : '☆ 收藏';
+  }
+
+  function renderAll() {
+    const run = runs[currentRunIdx] || null;
+    if (!run) {
+      filteredItems = [];
+      renderKPIs(null, []);
+      renderTable([]);
+      renderMarkdown('');
+      return;
+    }
+    filteredItems = sortItems(filterItems(run.items));
+    renderKPIs(run, filteredItems);
+    renderTable(filteredItems);
+    if (currentTab === 'radar') renderRadar(filteredItems);
+    renderMarkdown(run.reportText);
+  }
+
+  // Export filtered CSV
+  function exportFilteredCSV() {
+    if (filteredItems.length === 0) { alert('当前没有可导出的数据喵~'); return; }
+    const cols = [
+      ['归类', x => x.bucketRaw], ['板块组', x => x.sectorGroup || ''], ['价格档', x => x.priceTier || ''], ['饰品名', x => x.name], ['磨损', x => x.wear], ['来源', x => x.sourceName],
+      ['现价', x => x.refPrice], ['悠悠卖一', x => x.ypAsk ?? ''], ['悠悠买一', x => x.ypBid ?? ''],
+      ['BUFF卖一', x => x.buffAsk ?? ''], ['24h成交额', x => x.amount24h], ['24h件数', x => x.vol24h],
+      ['全网在售', x => x.totalSell], ['真30d换手%', x => x.realTurn30], ['求购紧度(5~10%)', x => x.demandTightness ?? ''], ['买一/卖一比', x => x.bidAskRatio ?? ''], ['近端求购(10%)', x => x.nearBuy10 ?? ''], ['求购状态', x => x.demandState], ['UU占比%', x => x.uuShare ?? ''],
+      ['UU14d%', x => x.uu14 ?? ''], ['7d在售%', x => x.sell7 ?? ''], ['14d在售%', x => x.sell14 ?? ''],
+      ['30d在售%', x => x.sell30 ?? ''], ['60d在售%', x => x.sell60 ?? ''],
+      ['7d涨幅%', x => x.chg7 ?? ''], ['30d涨幅%', x => x.chg30 ?? ''], ['乖离MA10%', x => x.bias10 ?? ''],
+      ['筹码状态', x => x.chipState], ['疑似假在售', x => x.fakeWallSuspect ? '是' : ''], ['老鼠仓核查', x => x.ratSuspect || ''],
+      ['炼金角色', x => x.tradeupRole], ['圣诞回踩位', x => x.targetZone], ['同池上级', x => x.upperTierSummary]
+    ];
+    const csvEsc = v => {
+      const s = String(v == null ? '' : v);
+      return /[",\r\n]/.test(s) ? ('"' + s.replace(/"/g, '""') + '"') : s;
+    };
+    const lines = [cols.map(c => c[0]).join(',')];
+    filteredItems.forEach(it => {
+      lines.push(cols.map(c => csvEsc(c[1](it))).join(','));
+    });
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `cs2_filtered_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Handle dropped / picked files
+  function handleFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const csvFiles = files.filter(f => f.name.toLowerCase().endsWith('.csv'));
+    const mdFiles = files.filter(f => f.name.toLowerCase().endsWith('.md') || f.name.toLowerCase().endsWith('.txt'));
+
+    if (csvFiles.length > 0) {
+      csvFiles.forEach(cf => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const csvText = String(e.target.result || '');
+          const firstLine = (csvText.split(/\r?\n/, 2)[0] || '');
+          const ver = firstLine.includes('sector_group') ? 'V3' : (firstLine.includes('chip_state') ? 'V2' : 'V1');
+          const baseRun = {
+            id: 'import_' + Date.now() + '_' + cf.name,
+            label: `[导入] ${cf.name} (${ver})`,
+            version: ver,
+            updatedAt: new Date(cf.lastModified).toLocaleString('zh-CN'),
+            csvFile: cf.name,
+            csvText,
+            reportFile: '',
+            reportText: ''
+          };
+          if (mdFiles.length > 0) {
+            const mr = new FileReader();
+            mr.onload = me => {
+              baseRun.reportFile = mdFiles[0].name;
+              baseRun.reportText = String(me.target.result || '');
+              addRun(baseRun, true);
+            };
+            mr.readAsText(mdFiles[0], 'utf-8');
+          } else {
+            addRun(baseRun, true);
+          }
+        };
+        reader.readAsText(cf, 'utf-8');
+      });
+    } else if (mdFiles.length > 0 && runs[currentRunIdx]) {
+      const mr = new FileReader();
+      mr.onload = me => {
+        runs[currentRunIdx].reportFile = mdFiles[0].name;
+        runs[currentRunIdx].reportText = String(me.target.result || '');
+        renderMarkdown(runs[currentRunIdx].reportText);
+        switchTab('report');
+      };
+      mr.readAsText(mdFiles[0], 'utf-8');
+    }
+  }
+
+  function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.getElementById('tabTable').classList.toggle('hidden', tab !== 'table');
+    document.getElementById('tabRadar').classList.toggle('hidden', tab !== 'radar');
+    document.getElementById('tabReport').classList.toggle('hidden', tab !== 'report');
+    if (tab === 'radar') setTimeout(() => renderRadar(filteredItems), 20);
+  }
+
+  // Wire events
+  document.getElementById('runSelect').addEventListener('change', e => {
+    currentRunIdx = parseInt(e.target.value, 10) || 0;
+    renderAll();
+  });
+  document.getElementById('fileInput').addEventListener('change', e => {
+    handleFiles(e.target.files);
+    e.target.value = '';
+  });
+  document.getElementById('exportBtn').addEventListener('click', exportFilteredCSV);
+  document.getElementById('resetBtn').addEventListener('click', () => applyPreset('all_clean'));
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+
+  function onCustomFilterChange() {
+    activePreset = '';
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    renderAll();
+  }
+
+  document.getElementById('qInput').addEventListener('input', e => { filterState.q = e.target.value; onCustomFilterChange(); });
+  document.getElementById('hideControlChk').addEventListener('change', e => { filterState.hideControl = e.target.checked; onCustomFilterChange(); });
+  document.getElementById('hideCharmsChk').addEventListener('change', e => { filterState.hideCharms = e.target.checked; onCustomFilterChange(); });
+  document.getElementById('onlyStarChk').addEventListener('change', e => { filterState.onlyStar = e.target.checked; onCustomFilterChange(); });
+  ['minPx', 'maxPx', 'minAmt', 'maxUU', 'maxTurn', 'minBidAsk', 'minDemand'].forEach(k => {
+    document.getElementById(k).addEventListener('input', e => {
+      filterState[k] = num(e.target.value, null);
+      onCustomFilterChange();
+    });
+  });
+  document.getElementById('roleSelect').addEventListener('change', e => { filterState.role = e.target.value; onCustomFilterChange(); });
+  document.getElementById('sectorSelect').addEventListener('change', e => { filterState.sectorGroup = e.target.value; onCustomFilterChange(); });
+  document.getElementById('chipSelect').addEventListener('change', e => { filterState.chip = e.target.value; onCustomFilterChange(); });
+
+  document.querySelectorAll('[data-bucket]').forEach(el => {
+    el.addEventListener('click', () => {
+      const b = el.dataset.bucket;
+      if (filterState.buckets.has(b)) filterState.buckets.delete(b);
+      else filterState.buckets.add(b);
+      syncFilterUI();
+      onCustomFilterChange();
+    });
+  });
+  document.querySelectorAll('[data-wear]').forEach(el => {
+    el.addEventListener('click', () => {
+      const w = el.dataset.wear;
+      if (filterState.wears.has(w)) filterState.wears.delete(w);
+      else filterState.wears.add(w);
+      syncFilterUI();
+      onCustomFilterChange();
+    });
+  });
+
+  document.querySelectorAll('thead th.sortable').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.sort;
+      if (sortCol === col) sortAsc = !sortAsc;
+      else { sortCol = col; sortAsc = (col === 'name' || col === 'bucketKey' || col === 'sell30'); }
+      renderAll();
+    });
+  });
+
+  document.getElementById('tableBody').addEventListener('click', e => {
+    const starBtn = e.target.closest('[data-star]');
+    if (starBtn) {
+      e.stopPropagation();
+      const id = starBtn.dataset.star;
+      if (starredSet.has(id)) starredSet.delete(id);
+      else starredSet.add(id);
+      saveStars();
+      renderAll();
+      return;
+    }
+    const tr = e.target.closest('tr[data-idx]');
+    if (tr) {
+      const it = filteredItems[parseInt(tr.dataset.idx, 10)];
+      if (it) openDrawer(it);
+    }
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.addEventListener('click', () => switchTab(b.dataset.tab));
+  });
+
+  document.getElementById('radarMode').addEventListener('change', () => renderRadar(filteredItems));
+  window.addEventListener('resize', () => { if (currentTab === 'radar') renderRadar(filteredItems); });
+
+  const radarCanvas = document.getElementById('radarCanvas');
+  const radarTip = document.getElementById('radarTooltip');
+  function findHitPoint(evt) {
+    const rect = radarCanvas.getBoundingClientRect();
+    const mx = evt.clientX - rect.left, my = evt.clientY - rect.top;
+    let best = null, bestD = 9999;
+    for (const p of radarPoints) {
+      const d = Math.hypot(mx - p.cx, my - p.cy);
+      if (d <= p.r + 5 && d < bestD) { best = p; bestD = d; }
+    }
+    return { best, mx, my, rect };
+  }
+  radarCanvas.addEventListener('mousemove', evt => {
+    const { best, mx, my, rect } = findHitPoint(evt);
+    if (!best) { radarTip.style.display = 'none'; return; }
+    const it = best.it;
+    radarTip.innerHTML = `
+      <div style="font-weight:700;margin-bottom:3px;">${esc(it.name)}</div>
+      <div class="muted">${esc(it.sourceName)} · ¥${it.refPrice.toFixed(1)} · 24h ${fmtYuan(it.amount24h)}</div>
+      <div>真换手 ${it.realTurn30.toFixed(1)}% · UU ${it.uuShare !== null ? it.uuShare.toFixed(1) + '%' : '-'} · 紧度 ${it.demandTightness !== null ? it.demandTightness.toFixed(2) : '-'}</div>
+      <div>30d在售 ${fmtSigned(it.sell30,1)} · 30d涨跌 ${fmtSigned(it.chg30,1)}</div>
+      <div style="margin-top:3px;color:#9bcaff;">点击查看完整详情抽屉</div>
+    `;
+    radarTip.style.display = 'block';
+    const left = (mx + 16 + 260 > rect.width) ? Math.max(8, mx - 260) : (mx + 16);
+    const top = Math.max(8, Math.min(rect.height - 120, my - 20));
+    radarTip.style.left = left + 'px';
+    radarTip.style.top = top + 'px';
+  });
+  radarCanvas.addEventListener('mouseleave', () => { radarTip.style.display = 'none'; });
+  radarCanvas.addEventListener('click', evt => {
+    const { best } = findHitPoint(evt);
+    if (best) openDrawer(best.it);
+  });
+
+  document.getElementById('drawerMask').addEventListener('click', closeDrawer);
+  document.getElementById('dCloseBtn').addEventListener('click', closeDrawer);
+  document.getElementById('dStarBtn').addEventListener('click', () => {
+    if (!drawerItem) return;
+    if (starredSet.has(drawerItem.id)) starredSet.delete(drawerItem.id);
+    else starredSet.add(drawerItem.id);
+    saveStars();
+    updateDrawerStarBtn();
+    renderAll();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+
+  // Full-window Drag & Drop
+  let dragDepth = 0;
+  const overlay = document.getElementById('dropOverlay');
+  window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; overlay.classList.add('show'); });
+  window.addEventListener('dragover', e => { e.preventDefault(); });
+  window.addEventListener('dragleave', e => { e.preventDefault(); dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0) overlay.classList.remove('show'); });
+  window.addEventListener('drop', e => {
+    e.preventDefault(); dragDepth = 0; overlay.classList.remove('show');
+    if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+  });
+
+  // Boot with preloaded runs
+  const preloaded = window.PRELOADED_SCAN_RUNS || [];
+  preloaded.forEach(r => addRun(r, false));
+  currentRunIdx = 0;
+  rebuildRunSelect();
+  applyPreset('all_clean');
+})();
+</script>
+</body>
+</html>
