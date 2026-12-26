@@ -48,7 +48,8 @@
 | `HOLDINGS_CSV` | ✅ | 用记事本打开本地 `portfolio/holdings.csv`，全选复制整份内容粘进去 |
 | `ACCESS_TOKEN` | ✅ | 你自己编一串长口令（只用字母/数字/`-`/`_`，建议 16 位以上，如 `xm2026_abc123xyz`） |
 | `SITE_BASE_URL` | ✅ | `https://你的用户名.github.io/cs2-monitor`（末尾不要斜杠） |
-| `QQ_MAIL_USER` | 推荐 | 你的 QQ 邮箱，如 `123456@qq.com` |
+| `PUSHPLUS_TOKEN` | 推荐 | 微信推送加 PushPlus（<https://www.pushplus.plus>），扫码关注公众号即可获取，免费 200 条/天、免短信、不拦链接 |
+| `QQ_MAIL_USER` | 可选 | 你的 QQ 邮箱，如 `123456@qq.com` |
 | `QQ_MAIL_AUTH_CODE` | 推荐 | 刚获取的 16 位 QQ 邮箱授权码 |
 | `QQ_MAIL_TO` | 可选 | 不填默认发给你自己；想发给别的邮箱就填它 |
 | `QMSG_KEY` | 可选 | Qmsg 酱的 Key |
