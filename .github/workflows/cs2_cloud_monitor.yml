@@ -1,0 +1,75 @@
+name: CS2 Cloud Monitor & Mobile PWA
+
+on:
+  schedule:
+    # 北京时间 (UTC+8) 每天 12:00 / 18:00 / 23:00 自动执行
+    - cron: '0 4 * * *'
+    - cron: '0 10 * * *'
+    - cron: '0 15 * * *'
+  workflow_dispatch:
+    inputs:
+      test_notify:
+        description: '强制发送一次 QQ 测试提醒 (true/false)'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'cs2-pages-deploy'
+  cancel-in-progress: false
+
+jobs:
+  monitor-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Restore cached state & PnL calendar
+        uses: actions/cache@v4
+        with:
+          path: cloud/state
+          key: cs2-state-${{ github.run_id }}
+          restore-keys: |
+            cs2-state-
+
+      - name: Run cloud monitor, build PWA & send QQ alerts
+        env:
+          HOLDINGS_CSV: ${{ secrets.HOLDINGS_CSV }}
+          HOLDINGS_CSV_B64: ${{ secrets.HOLDINGS_CSV_B64 }}
+          ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+          QMSG_KEY: ${{ secrets.QMSG_KEY }}
+          QMSG_QQ: ${{ secrets.QMSG_QQ }}
+          QQ_MAIL_USER: ${{ secrets.QQ_MAIL_USER }}
+          QQ_MAIL_AUTH_CODE: ${{ secrets.QQ_MAIL_AUTH_CODE }}
+          QQ_MAIL_TO: ${{ secrets.QQ_MAIL_TO }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          NOTIFY_MODE: ${{ secrets.NOTIFY_MODE || 'daily_plus_alert' }}
+          SITE_BASE_URL: ${{ secrets.SITE_BASE_URL }}
+        run: |
+          if [ "${{ github.event.inputs.test_notify }}" = "true" ]; then
+            node cloud/run_cloud.mjs --test-notify
+          else
+            node cloud/run_cloud.mjs
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: cloud/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
