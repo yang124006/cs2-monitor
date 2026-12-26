@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f131a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CS2看板">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<title>小星咪 · CS2 手机监控看板</title>
+<style>
+  :root {
+    --bg: #0f131a;
+    --panel: #161c26;
+    --panel2: #1c2432;
+    --panel3: #232d3f;
+    --border: #2a3446;
+    --text: #e8edf6;
+    --muted: #8b99b0;
+    --accent: #58a6ff;
+    --accent-bg: rgba(88,166,255,0.14);
+    --up: #f85149;
+    --up-bg: rgba(248,81,73,0.14);
+    --down: #3fb950;
+    --down-bg: rgba(63,185,80,0.14);
+    --warn: #e3b341;
+    --warn-bg: rgba(227,179,65,0.15);
+    --purple: #bc8cff;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .hidden { display: none !important; }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .flat { color: var(--text); }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  /* Lock Screen */
+  .lock-screen {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px; background: radial-gradient(circle at 50% 15%, rgba(88,166,255,0.12), transparent 55%), var(--bg);
+  }
+  .lock-card {
+    width: 100%; max-width: 390px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 16px; padding: 24px 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.45); text-align: center;
+  }
+  .lock-card img { width: 64px; height: 64px; border-radius: 16px; margin-bottom: 12px; }
+  .lock-card h1 { margin: 0 0 6px; font-size: 20px; }
+  .lock-card p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+  .lock-input {
+    width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--text); font-size: 15px; outline: none; margin-bottom: 12px;
+  }
+  .lock-input:focus { border-color: var(--accent); }
+  .lock-err { color: var(--up); font-size: 12.5px; margin: 8px 0 0; min-height: 18px; }
+
+  /* App Shell */
+  .app-shell { max-width: 1320px; margin: 0 auto; padding: 12px 12px calc(76px + var(--safe-b)); }
+  @media (min-width: 820px) { .app-shell { padding: 18px 22px 38px; } }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; }
+  .brand-title { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-sub { font-size: 11.5px; color: var(--muted); }
+  .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  .btn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 11px; font-size: 12.5px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    font-family: inherit; white-space: nowrap; transition: background 0.15s, border-color 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); background: var(--panel3); }
+  .btn-primary { background: var(--accent-bg); border-color: rgba(88,166,255,0.5); color: #9bcaff; font-weight: 600; }
+  .btn-lg { width: 100%; padding: 11px 14px; font-size: 14px; }
+
+  /* Desktop Tabs */
+  .desktop-tabs { display: none; gap: 8px; margin-bottom: 14px; }
+  @media (min-width: 820px) { .desktop-tabs { display: flex; } }
+  .dtab {
+    padding: 8px 16px; border-radius: 9px; background: var(--panel); color: var(--muted);
+    border: 1px solid var(--border); cursor: pointer; font-size: 13.5px; font-family: inherit;
+  }
+  .dtab.active { background: var(--panel3); color: var(--text); border-color: var(--accent); font-weight: 600; }
+
+  /* Mobile Bottom Nav */
+  .bottom-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    background: rgba(15, 19, 26, 0.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border); padding: 6px 4px calc(6px + var(--safe-b));
+  }
+  @media (min-width: 820px) { .bottom-nav { display: none; } }
+  .bnav-btn {
+    background: none; border: none; color: var(--muted); font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 4px 2px; font-size: 11px; cursor: pointer; position: relative;
+  }
+  .bnav-btn .ico { font-size: 18px; line-height: 1.1; }
+  .bnav-btn.active { color: var(--accent); font-weight: 600; }
+  .nav-dot {
+    position: absolute; top: 2px; right: 24%; width: 7px; height: 7px; border-radius: 50%; background: var(--up);
+  }
+
+  /* Cards & Sections */
+  .section {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px; margin-bottom: 12px;
+  }
+  .sec-head {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 8px; margin-bottom: 10px; flex-wrap: wrap;
+  }
+  .sec-head h2 { margin: 0; font-size: 15px; }
+  .hint { font-size: 11.5px; color: var(--muted); }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px; margin-bottom: 12px;
+  }
+  @media (min-width: 640px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 1020px) { .kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 11px; padding: 11px 12px; min-width: 0;
+  }
+  .kpi .kl { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+  .kpi .kv { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .ks { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Sector Bars */
+  .bar-item { margin-bottom: 9px; }
+  .bar-label { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 3px; }
+  .bar-track { height: 8px; background: #0b0f16; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 999px; }
+
+  /* Badges */
+  .pill {
+    display: inline-block; padding: 1.5px 6px; border-radius: 5px;
+    font-size: 11px; font-weight: 600; white-space: nowrap; line-height: 1.35;
+  }
+  .cd-locked { background: var(--warn-bg); color: #e3b341; border: 1px solid rgba(227,179,65,0.35); }
+  .cd-done { background: rgba(139,152,174,0.14); color: #a7b4c9; border: 1px solid rgba(139,152,174,0.28); }
+  .badge-lock { background: var(--down-bg); color: #56d364; border: 1px solid rgba(63,185,80,0.4); }
+  .badge-dump { background: rgba(248,81,73,0.22); color: #ff6b6b; border: 1px solid rgba(248,81,73,0.55); }
+  .badge-ttrade { background: var(--up-bg); color: #ff8e87; border: 1px solid rgba(248,81,73,0.4); }
+  .badge-warn { background: var(--warn-bg); color: #f2cc60; border: 1px solid rgba(227,179,65,0.42); }
+  .badge-lift { background: var(--accent-bg); color: #79c0ff; border: 1px solid rgba(88,166,255,0.4); }
+  .badge-neutral { background: rgba(139,152,174,0.14); color: #a7b4c9; border: 1px solid rgba(139,152,174,0.28); }
+
+  /* Controls */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .search-input {
+    flex: 1; min-width: 160px; background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); padding: 7px 11px; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .sort-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; width: 100%; }
+  .sort-pill {
+    flex-shrink: 0; padding: 4px 10px; border-radius: 999px; font-size: 12px;
+    background: var(--panel2); color: var(--muted); border: 1px solid var(--border); cursor: pointer; font-family: inherit;
+  }
+  .sort-pill.active { background: var(--accent-bg); color: #9bcaff; border-color: var(--accent); font-weight: 600; }
+
+  /* Holding Cards (mobile default) */
+  .hold-cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 720px) { .hold-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .hcard {
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 11px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .hcard-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .hcard-name { font-weight: 700; font-size: 14px; color: var(--text); line-height: 1.3; }
+  .hcard-pnl { text-align: right; flex-shrink: 0; }
+  .hcard-pnl .big { font-size: 15px; font-weight: 700; }
+  .hcard-pnl .roi { font-size: 11.5px; }
+  .hcard-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+    font-size: 12px; padding-top: 6px; border-top: 1px dashed rgba(42,52,70,0.85);
+  }
+  .hcard-grid .k { color: var(--muted); font-size: 11px; }
+  .hcard-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .hcard-foot { font-size: 11.5px; color: var(--muted); line-height: 1.4; padding-top: 6px; border-top: 1px dashed rgba(42,52,70,0.7); }
+
+  /* Table View */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 8px 9px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+  th { color: var(--muted); background: var(--panel2); white-space: nowrap; font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  td.ctr, th.ctr { text-align: center; white-space: nowrap; }
+  .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Calendar */
+  .cal-head, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal-head div { text-align: center; font-size: 11px; color: var(--muted); padding: 3px 0; }
+  .cal-cell {
+    min-height: 56px; background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 4px; font-size: 10.5px; overflow: hidden;
+  }
+  .cal-empty { background: transparent; border-color: transparent; }
+  .cal-today { box-shadow: 0 0 0 1.5px var(--accent) inset; }
+  .cal-pos { background: var(--up-bg); border-color: rgba(248,81,73,0.45); }
+  .cal-neg { background: var(--down-bg); border-color: rgba(63,185,80,0.45); }
+  .cal-day { font-weight: 700; margin-bottom: 2px; }
+  .cal-delta { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Workbench Iframe */
+  .wb-frame {
+    width: 100%; height: calc(100vh - 205px); min-height: 520px;
+    border: 1px solid var(--border); border-radius: 12px; background: #0d1117;
+  }
+  @media (min-width: 820px) { .wb-frame { height: calc(100vh - 190px); } }
+
+  /* Alerts Tab */
+  .alert-item {
+    padding: 9px 11px; border-radius: 8px; background: var(--panel2);
+    border-left: 3px solid var(--accent); margin-bottom: 7px; font-size: 13px;
+  }
+  .alert-danger { border-left-color: var(--up); }
+  .alert-bull { border-left-color: var(--down); }
+  .alert-watch { border-left-color: var(--warn); }
+  .plat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 10px 0; }
+  @media (min-width: 640px) { .plat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .plat-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px; font-size: 12px; }
+  .report-pre {
+    background: #0b0f16; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; margin: 8px 0 0;
+  }
+
+  /* AI Access Tab */
+  .endpoint-row {
+    display: flex; flex-direction: column; gap: 6px; padding: 10px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; margin-bottom: 8px;
+  }
+  @media (min-width: 680px) { .endpoint-row { flex-direction: row; align-items: center; justify-content: space-between; } }
+  .ep-url { font-size: 11.5px; color: #9bcaff; word-break: break-all; }
+  .prompt-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  @media (min-width: 640px) { .prompt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .prompt-btn {
+    text-align: left; padding: 12px; border-radius: 10px; background: var(--panel2);
+    border: 1px solid var(--border); color: var(--text); cursor: pointer; font-family: inherit;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .prompt-btn:hover { border-color: var(--accent); background: var(--panel3); }
+  .prompt-btn .pt { font-weight: 700; font-size: 13.5px; margin-bottom: 3px; color: #9bcaff; }
+  .prompt-btn .pd { font-size: 12px; color: var(--muted); }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(82px + var(--safe-b)); transform: translateX(-50%);
+    background: rgba(28, 36, 50, 0.96); color: #e8edf6; border: 1px solid var(--accent);
+    padding: 8px 16px; border-radius: 999px; font-size: 13px; z-index: 120;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45); pointer-events: none; transition: opacity 0.2s;
+  }
+</style>
+</head>
+<body>
+
+<!-- Token Gate -->
+<div id="lockScreen" class="lock-screen hidden">
+  <div class="lock-card">
+    <img src="./icon.svg" alt="CS2看板">
+    <h1>小星咪 CS2 监控看板</h1>
+    <p>私密持仓受访问口令保护。请输入你的 <strong>ACCESS_TOKEN</strong>（或直接打开 QQ 推送里的免密直达链接）。</p>
+    <input id="tokenInput" class="lock-input" type="password" placeholder="输入访问口令 (ACCESS_TOKEN)" autocomplete="off">
+    <button id="unlockBtn" class="btn btn-primary btn-lg">解锁看板</button>
+    <div id="lockErr" class="lock-err"></div>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="appShell" class="app-shell hidden">
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icon.svg" alt="CS2">
+      <div style="min-width:0;">
+        <div class="brand-title">小星咪 · CS2 监控看板</div>
+        <div class="brand-sub" id="updatedMeta">加载中…</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="refreshBtn" class="btn" title="拉取最新快照">🔄 刷新</button>
+      <button id="lockBtn" class="btn" title="锁定/切换口令">🔒</button>
+    </div>
+  </header>
+
+  <nav class="desktop-tabs" aria-label="主导航">
+    <button class="dtab active" data-tab="portfolio">📊 持仓看板</button>
+    <button class="dtab" data-tab="workbench">🔍 选品工作台</button>
+    <button class="dtab" data-tab="alerts">🔔 预警与盯盘 <span id="alertCountBadge"></span></button>
+    <button class="dtab" data-tab="ai">🤖 AI 接入</button>
+  </nav>
+
+  <!-- Tab 1: Portfolio -->
+  <section id="tab-portfolio">
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="section">
+      <div class="sec-head">
+        <h2>板块仓位分布</h2>
+        <button id="toggleSectorTableBtn" class="btn" style="padding:3px 9px;font-size:11.5px;">展开明细表</button>
+      </div>
+      <div id="sectorBars"></div>
+      <div id="sectorTableWrap" class="table-wrap hidden" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="section">
+      <div class="sec-head">
+        <h2>持仓明细全量</h2>
+        <button id="viewModeBtn" class="btn" style="padding:3px 9px;font-size:11.5px;">切换表格视图</button>
+      </div>
+      <div class="toolbar">
+        <input id="holdSearch" class="search-input" type="text" placeholder="搜索饰品名 / 板块 / 备注…">
+        <div class="sort-pills" id="sortPills">
+          <button class="sort-pill active" data-sort="netRoiPct">收益率</button>
+          <button class="sort-pill" data-sort="netPnl">净浮盈</button>
+          <button class="sort-pill" data-sort="mktVal">市值</button>
+          <button class="sort-pill" data-sort="unitPrice">现价</button>
+          <button class="sort-pill" data-sort="toTargetPct">距目标</button>
+          <button class="sort-pill" data-sort="turn30Pct">换手率</button>
+        </div>
+      </div>
+      <div id="holdCardsView" class="hold-cards"></div>
+      <div id="holdTableView" class="table-wrap hidden"></div>
+    </div>
+
+    <div class="section">
+      <div class="sec-head">
+        <h2 id="calTitle">盈亏日历</h2>
+        <span class="hint">红涨绿跌 · 云端自动累计</span>
+      </div>
+      <div class="cal-head"><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div></div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
+    <div class="section">
+      <div class="sec-head">
+        <h2>已落袋交易复盘</h2>
+        <span class="hint" id="soldMetaHint">净利按扣 1% 卖出费计算</span>
+      </div>
+      <div id="soldList"></div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Workbench -->
+  <section id="tab-workbench" class="hidden">
+    <div class="section" style="padding:10px;">
+      <div class="sec-head" style="margin-bottom:8px;">
+        <h2>选品分析工作台（完整 79 列 + 10 视角 + 散点雷达）</h2>
+        <a id="wbOpenLink" href="#" target="_blank" rel="noopener" class="btn btn-primary" style="padding:4px 10px;font-size:12px;">新窗口全屏打开 ↗</a>
+      </div>
+      <iframe id="wbFrame" class="wb-frame" title="CS2 选品分析工作台"></iframe>
+    </div>
+  </section>
+
+  <!-- Tab 3: Alerts -->
+  <section id="tab-alerts" class="hidden">
+    <div class="section">
+      <div class="sec-head">
+        <h2>持仓智能预警</h2>
+        <span class="hint">达标预期 / 砸盘做T / 今日解CD / ±10%波动</span>
+      </div>
+      <div id="portfolioAlertList"></div>
+    </div>
+    <div id="monitorCards"></div>
+  </section>
+
+  <!-- Tab 4: AI Access -->
+  <section id="tab-ai" class="hidden">
+    <div class="section">
+      <div class="sec-head">
+        <h2>一键复制给手机 AI 分析</h2>
+        <span class="hint">自动打包最新简报 + 提示词</span>
+      </div>
+      <div class="prompt-grid">
+        <button class="prompt-btn" data-prompt="health">
+          <div class="pt">🩺 每日持仓健康体检</div>
+          <div class="pd">分析板块集中度、UU占比、筹码回流与最该盯的 2 只饰品</div>
+        </button>
+        <button class="prompt-btn" data-prompt="rhythm">
+          <div class="pt">🎯 止盈与 CD 节奏建议</div>
+          <div class="pd">结合 7 天解 CD 时间、预期空间与扣费净利给操作顺序</div>
+        </button>
+        <button class="prompt-btn" data-prompt="rebalance">
+          <div class="pt">🔄 持仓 + 选品换仓对比</div>
+          <div class="pd">用选品工作台 A/B 类锁仓标的，对比当前弱势持仓给出换仓方案</div>
+        </button>
+        <button class="prompt-btn" data-prompt="raw">
+          <div class="pt">📄 纯复制最新 Markdown 简报</div>
+          <div class="pd">只复制 agent_brief.md 原文，自由发给任意 AI 接着聊</div>
+        </button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-head">
+        <h2>AI Agent 数据接口端点</h2>
+        <span class="hint">可直接喂给支持联网读取的 Agent / 快捷指令</span>
+      </div>
+      <div id="aiEndpoints"></div>
+      <div class="hint" style="margin-top:8px;line-height:1.55;">
+        • <strong>支持联网的 AI（Gemini / ChatGPT / Kimi / Perplexity / OpenClaw 等）</strong>：直接把 <code>agent_brief.md</code> 链接丢给它，让它读完分析。<br>
+        • <strong>不支持访问外网链接的手机 App</strong>：直接点上方「一键复制给手机 AI 分析」，粘贴发送就行，最省 token 也最准！<br>
+        • <strong>提醒</strong>：这些 URL 含你的私密口令，请勿公开发到社交平台。
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-head">
+        <h2>当前简报原文预览（agent_brief.md）</h2>
+        <button id="toggleBriefBtn" class="btn" style="padding:3px 9px;font-size:11.5px;">展开预览</button>
+      </div>
+      <pre id="briefPreview" class="report-pre hidden"></pre>
+    </div>
+  </section>
+</div>
+
+<!-- Mobile Bottom Navigation -->
+<nav class="bottom-nav" aria-label="底部导航">
+  <button class="bnav-btn active" data-tab="portfolio"><span class="ico">📊</span><span>持仓</span></button>
+  <button class="bnav-btn" data-tab="workbench"><span class="ico">🔍</span><span>选品</span></button>
+  <button class="bnav-btn" data-tab="alerts"><span class="ico">🔔</span><span>预警</span><span id="mobileAlertDot" class="nav-dot hidden"></span></button>
+  <button class="bnav-btn" data-tab="ai"><span class="ico">🤖</span><span>AI接入</span></button>
+</nav>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(function () {
+  const TOKEN_KEY = 'xingmi_cs2_cloud_token_v1';
+  let currentToken = '';
+  let snapshot = null;
+  let briefText = '';
+  let currentTab = 'portfolio';
+  let holdSortKey = 'netRoiPct';
+  let holdSortAsc = false;
+  let holdTableMode = window.innerWidth >= 960;
+  let wbLoadedToken = '';
+
+  const $ = (id) => document.getElementById(id);
+
+  function esc(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmtSignedYuan(v) {
+    const n = Number(v) || 0;
+    const abs = Math.abs(n).toFixed(2);
+    return n > 0.001 ? '+¥' + abs : n < -0.001 ? '-¥' + abs : '¥0.00';
+  }
+  function fmtSignedPct(v, dec = 2) {
+    if (v === null || v === undefined || !Number.isFinite(Number(v))) return '-';
+    const n = Number(v);
+    return n > 0.001 ? '+' + n.toFixed(dec) + '%' : n < -0.001 ? n.toFixed(dec) + '%' : '0.00%';
+  }
+  function pnlCls(v) {
+    const n = Number(v) || 0;
+    return n > 0.001 ? 'up' : n < -0.001 ? 'down' : 'flat';
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+  }
+
+  async function copyText(text, label = '已复制到剪贴板') {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(label);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(label);
+    }
+  }
+
+  function getBasePath() {
+    let p = window.location.pathname;
+    if (p.endsWith('index.html')) p = p.slice(0, -'index.html'.length);
+    if (!p.endsWith('/')) p += '/';
+    return p;
+  }
+
+  function apiUrl(file) {
+    return `./a/${encodeURIComponent(currentToken)}/${file}`;
+  }
+
+  function absApiUrl(file) {
+    return `${window.location.origin}${getBasePath()}a/${encodeURIComponent(currentToken)}/${file}`;
+  }
+
+  function extractTokenFromHash() {
+    const h = window.location.hash || '';
+    const m = h.match(/token=([A-Za-z0-9_-]+)/);
+    return m ? m[1] : '';
+  }
+
+  async function loadWithToken(tok, { silentError = false } = {}) {
+    const clean = String(tok || '').trim();
+    if (!clean) return false;
+    const url = `./a/${encodeURIComponent(clean)}/snapshot.json?t=${Date.now()}`;
+    try {
+      const resp = await fetch(url, { cache: 'no-store' });
+      if (!resp.ok) throw new Error('口令不正确或数据未生成');
+      const data = await resp.json();
+      currentToken = clean;
+      snapshot = data;
+      try { localStorage.setItem(TOKEN_KEY, clean); } catch {}
+
+      try {
+        const bResp = await fetch(`./a/${encodeURIComponent(clean)}/agent_brief.md?t=${Date.now()}`, { cache: 'no-store' });
+        briefText = bResp.ok ? await bResp.text() : '';
+      } catch { briefText = ''; }
+
+      $('lockScreen').classList.add('hidden');
+      $('appShell').classList.remove('hidden');
+      renderAll();
+      if (currentTab === 'workbench') ensureWorkbenchLoaded();
+      return true;
+    } catch (err) {
+      if (!silentError) {
+        $('lockErr').textContent = err.message || '解锁失败，请检查口令';
+      }
+      return false;
+    }
+  }
+
+  function showLock(errMsg = '') {
+    $('appShell').classList.add('hidden');
+    $('lockScreen').classList.remove('hidden');
+    $('lockErr').textContent = errMsg;
+  }
+
+  function switchTab(tab) {
+    currentTab = tab;
+    ['portfolio', 'workbench', 'alerts', 'ai'].forEach((t) => {
+      $('tab-' + t).classList.toggle('hidden', t !== tab);
+    });
+    document.querySelectorAll('[data-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    if (tab === 'workbench') ensureWorkbenchLoaded();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function ensureWorkbenchLoaded() {
+    if (!currentToken) return;
+    const targetUrl = apiUrl('workbench.html');
+    $('wbOpenLink').href = targetUrl;
+    if (wbLoadedToken !== currentToken) {
+      $('wbFrame').src = targetUrl;
+      wbLoadedToken = currentToken;
+    }
+  }
+
+  function renderAll() {
+    if (!snapshot) return;
+    const m = snapshot.meta || {};
+    const s = snapshot.summary || {};
+    const modeTag = m.mode === 'offline' ? '离线校验快照' : '云端实时';
+    $('updatedMeta').textContent = `${modeTag} · ${(m.updatedAt || '').slice(5, 16)} CST`;
+
+    // KPI
+    $('kpiGrid').innerHTML = [
+      ['持仓总市值 (毛)', `¥${Number(s.totalMktVal || 0).toFixed(2)}`, `共 ${s.totalQty || 0} 件 · ${s.holdingCount || 0} 条`, ''],
+      ['扣1%净变现', `¥${Number(s.totalNetVal || 0).toFixed(2)}`, '提现另扣 1%', ''],
+      ['持仓总成本', `¥${Number(s.totalCost || 0).toFixed(2)}`, '账本基准', ''],
+      ['实时净浮盈', fmtSignedYuan(s.unrealizedPnl), `收益率 ${fmtSignedPct(s.unrealizedPct)}`, pnlCls(s.unrealizedPnl)],
+      ['已落袋净利', fmtSignedYuan(s.realizedPnl), s.soldSubText || '-', pnlCls(s.realizedPnl)],
+      ['综合总盈亏', fmtSignedYuan(s.totalPnl), `较前日 ${fmtSignedYuan(s.dailyDelta)}`, pnlCls(s.totalPnl)],
+    ].map(([l, v, sub, cls]) => `
+      <div class="kpi">
+        <div class="kl">${esc(l)}</div>
+        <div class="kv ${cls}">${esc(v)}</div>
+        <div class="ks ${cls}">${esc(sub)}</div>
+      </div>
+    `).join('');
+
+    // Sectors
+    const colors = ['#58a6ff', '#3fb950', '#e3b341', '#bc8cff', '#f778ba', '#39c5cf', '#ffa657'];
+    const sectors = snapshot.sectors || [];
+    $('sectorBars').innerHTML = sectors.map((sec, idx) => {
+      const warn = sec.weightPct > 45 ? ' <span class="pill badge-warn">过重</span>' : '';
+      return `
+        <div class="bar-item">
+          <div class="bar-label">
+            <span>${esc(sec.sector)}${warn}</span>
+            <span class="muted">${sec.weightPct.toFixed(1)}% · ¥${sec.mktVal.toFixed(0)} · <span class="${pnlCls(sec.netPnl)}">${fmtSignedPct(sec.roiPct, 1)}</span></span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, sec.weightPct)}%;background:${colors[idx % colors.length]};"></div></div>
+        </div>`;
+    }).join('');
+
+    $('sectorTableWrap').innerHTML = `
+      <table>
+        <thead><tr><th>板块</th><th class="num">件</th><th class="num">成本</th><th class="num">市值</th><th class="num">权重</th><th class="num">浮盈</th><th class="num">收益</th></tr></thead>
+        <tbody>${sectors.map((sec) => `
+          <tr>
+            <td>${esc(sec.sector)}</td><td class="num">${sec.qty}</td>
+            <td class="num">¥${sec.cost.toFixed(2)}</td><td class="num">¥${sec.mktVal.toFixed(2)}</td>
+            <td class="num">${sec.weightPct.toFixed(1)}%</td>
+            <td class="num ${pnlCls(sec.netPnl)}">${fmtSignedYuan(sec.netPnl)}</td>
+            <td class="num ${pnlCls(sec.roiPct)}">${fmtSignedPct(sec.roiPct)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+
+    renderHoldings();
+    renderCalendar();
+    renderSold();
+    renderAlerts();
+    renderAiTab();
+  }
+
+  function renderHoldings() {
+    const q = ($('holdSearch').value || '').trim().toLowerCase();
+    const list = (snapshot.holdings || []).filter((h) => {
+      if (!q) return true;
+      const hay = `${h.name} ${h.sector} ${h.notes} ${h.targetNote} ${h.badge}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    list.sort((a, b) => {
+      const va = a[holdSortKey] === null || a[holdSortKey] === undefined ? -999999 : Number(a[holdSortKey]);
+      const vb = b[holdSortKey] === null || b[holdSortKey] === undefined ? -999999 : Number(b[holdSortKey]);
+      return holdSortAsc ? va - vb : vb - va;
+    });
+
+    $('viewModeBtn').textContent = holdTableMode ? '切换卡片视图' : '切换表格视图';
+    $('holdCardsView').classList.toggle('hidden', holdTableMode);
+    $('holdTableView').classList.toggle('hidden', !holdTableMode);
+
+    $('holdCardsView').innerHTML = list.map((h) => {
+      const cls = pnlCls(h.netPnl);
+      const pxLine = h.fetchOk
+        ? `¥${h.ypSell.toFixed(2)} / B¥${h.buffSell.toFixed(2)}`
+        : `¥${h.unitPrice.toFixed(2)} (离线)`;
+      const demStr = h.fetchOk
+        ? `${esc(h.demandState)} · 紧度${h.demandTightness.toFixed(2)} · 买/卖${Math.round(h.bidAskRatio * 100)}%`
+        : '-';
+      const uu14 = h.uuChg14Pct !== null && h.uuChg14Pct !== undefined ? `UU14d ${fmtSignedPct(h.uuChg14Pct, 1)}` : '';
+      const tpLine = h.targetPrice > 0
+        ? `预期 ¥${h.targetPrice.toFixed(2)} (${fmtSignedPct(h.expNetRoiPct, 1)}) · ${h.toTargetPct !== null ? (h.toTargetPct <= 0 ? '已达预期' : '距现价 ' + fmtSignedPct(h.toTargetPct, 1)) : ''}${h.targetNote ? ' · ' + esc(h.targetNote) : ''}`
+        : '暂未设预期';
+      return `
+        <article class="hcard">
+          <div class="hcard-top">
+            <div style="min-width:0;">
+              <a class="hcard-name" href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.name)}</a>
+              <div class="sub">${esc(h.sector)} · ×${h.qty} · 买入 ¥${h.buyPrice.toFixed(2)}${h.buyDate ? ' (' + esc(h.buyDate) + ')' : ''}</div>
+            </div>
+            <div class="hcard-pnl ${cls}">
+              <div class="big">${fmtSignedYuan(h.netPnl)}</div>
+              <div class="roi">${fmtSignedPct(h.netRoiPct)}</div>
+            </div>
+          </div>
+          <div class="hcard-badges">
+            <span class="pill ${esc(h.cdClass)}">${esc(h.cdText)}</span>
+            <span class="pill ${esc(h.badgeClass)}">${esc(h.badge)}</span>
+            <span class="pill ${esc(h.demandBadgeCls)}">${esc(h.demandState)}</span>
+          </div>
+          <div class="hcard-grid">
+            <div><div class="k">悠悠 / BUFF</div><div>${pxLine}</div></div>
+            <div><div class="k">今日 / 7日</div><div>${esc(h.todayRatioStr)} / ${esc(h.weekRatioStr)}</div></div>
+            <div><div class="k">UU占比 / 换手</div><div>${h.fetchOk ? `${h.youpinSharePct.toFixed(1)}% · ${h.turn30Pct.toFixed(1)}%` : '-'}</div></div>
+            <div><div class="k">14d / 30d 在售</div><div>${h.fetchOk ? `${fmtSignedPct(h.sellChg14Pct, 1)} / ${fmtSignedPct(h.sellChg30Pct, 1)} ${uu14}` : '-'}</div></div>
+            <div><div class="k">毛浮盈 / 市值</div><div>${fmtSignedYuan(h.grossPnl)} / ¥${h.mktVal.toFixed(0)}</div></div>
+            <div><div class="k">买一 / 求购紧度</div><div>${h.fetchOk ? `¥${h.ypBuy.toFixed(2)} · ${h.demandTightness.toFixed(2)}(${Math.round(h.bidAskRatio * 100)}%)` : '-'}</div></div>
+          </div>
+          <div class="hcard-foot">${tpLine}${h.notes ? `<br>来源：${esc(h.notes)}` : ''}</div>
+        </article>`;
+    }).join('');
+
+    $('holdTableView').innerHTML = `
+      <table>
+        <thead><tr>
+          <th>饰品 / 板块</th><th class="num">量</th><th class="num">均价</th><th class="num">悠悠/BUFF</th>
+          <th class="ctr">7天CD</th><th class="num">净浮盈</th><th class="num">收益率</th>
+          <th class="num">今日/7日</th><th class="ctr">防做T体检(UU)</th><th class="num">预期(非止盈)</th>
+        </tr></thead>
+        <tbody>${list.map((h) => {
+          const cls = pnlCls(h.netPnl);
+          return `<tr>
+            <td><a href="${esc(h.url)}" target="_blank" rel="noopener" style="color:var(--text);font-weight:600;">${esc(h.name)}</a><div class="sub">${esc(h.sector)}${h.buyDate ? ' · ' + esc(h.buyDate) : ''}${h.notes ? ' · ' + esc(h.notes) : ''}</div></td>
+            <td class="num">${h.qty}</td>
+            <td class="num">¥${h.buyPrice.toFixed(2)}</td>
+            <td class="num"><div>${h.fetchOk ? `¥${h.ypSell.toFixed(2)} / B¥${h.buffSell.toFixed(2)}` : `¥${h.unitPrice.toFixed(2)}`}</div><div class="sub">${h.fetchOk ? `买一¥${h.ypBuy.toFixed(2)} · 紧度${h.demandTightness.toFixed(2)} (${Math.round(h.bidAskRatio * 100)}%)` : '离线'}</div></td>
+            <td class="ctr"><span class="pill ${esc(h.cdClass)}">${esc(h.cdText)}</span></td>
+            <td class="num ${cls}"><div>${fmtSignedYuan(h.netPnl)}</div><div class="sub">毛 ${fmtSignedYuan(h.grossPnl)}</div></td>
+            <td class="num ${cls}">${fmtSignedPct(h.netRoiPct)}</td>
+            <td class="num">${esc(h.todayRatioStr)} / ${esc(h.weekRatioStr)}</td>
+            <td class="ctr"><span class="pill ${esc(h.badgeClass)}">${esc(h.badge)}</span><div class="sub">${h.fetchOk ? `UU${h.youpinSharePct.toFixed(1)}% · 换${h.turn30Pct.toFixed(1)}% · 30d${fmtSignedPct(h.sellChg30Pct, 1)}` : '-'}</div></td>
+            <td class="num">${h.targetPrice > 0 ? `<strong>¥${h.targetPrice.toFixed(0)}</strong> <span class="${pnlCls(h.expNetRoiPct)}">${fmtSignedPct(h.expNetRoiPct, 1)}</span><div class="sub">${h.toTargetPct !== null ? (h.toTargetPct <= 0 ? '已达预期' : '距 ' + fmtSignedPct(h.toTargetPct, 1)) : ''}</div>` : '<span class="sub">未设</span>'}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>`;
+  }
+
+  function renderCalendar() {
+    const todayStr = snapshot?.meta?.todayDate || '';
+    const m = todayStr.match(/^(\d{4})-(\d{2})-/);
+    const year = m ? +m[1] : new Date().getFullYear();
+    const month = m ? +m[2] : new Date().getMonth() + 1;
+    $('calTitle').textContent = `盈亏日历（${year}年${month}月）`;
+
+    const map = {};
+    (snapshot.pnlCalendar || []).forEach((r) => { map[r.date] = r; });
+    const firstDow = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
+    const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const parts = [];
+    for (let i = 0; i < firstDow; i++) parts.push('<div class="cal-cell cal-empty"></div>');
+    for (let d = 1; d <= days; d++) {
+      const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const e = map[ds];
+      const todayCls = ds === todayStr ? ' cal-today' : '';
+      if (e) {
+        const tone = e.daily_delta_pnl > 0.001 ? 'cal-pos' : e.daily_delta_pnl < -0.001 ? 'cal-neg' : '';
+        parts.push(`<div class="cal-cell ${tone}${todayCls}"><div class="cal-day">${d}</div><div class="cal-delta ${pnlCls(e.daily_delta_pnl)}">${e.daily_delta_pnl >= 0 ? '+' : ''}${Math.round(e.daily_delta_pnl)}</div><div class="muted">${Math.round(e.total_pnl)}</div></div>`);
+      } else {
+        parts.push(`<div class="cal-cell${todayCls}"><div class="cal-day">${d}</div></div>`);
+      }
+    }
+    $('calGrid').innerHTML = parts.join('');
+  }
+
+  function renderSold() {
+    const sold = snapshot.sold || [];
+    $('soldMetaHint').textContent = snapshot.summary?.soldSubText || '暂无已售记录';
+    if (!sold.length) {
+      $('soldList').innerHTML = '<div class="muted" style="text-align:center;padding:12px;">暂无已落袋记录</div>';
+      return;
+    }
+    $('soldList').innerHTML = `<div class="hold-cards">${sold.map((sd) => `
+      <div class="hcard">
+        <div class="hcard-top">
+          <div style="min-width:0;">
+            <div class="hcard-name">${esc(sd.name)}</div>
+            <div class="sub">${esc(sd.sector)} · ×${sd.qty} · ${esc(sd.buyDate || '-')} → ${esc(sd.sellDate || '-')} (${esc(sd.holdDays)})</div>
+          </div>
+          <div class="hcard-pnl ${pnlCls(sd.netPnl)}">
+            <div class="big">${fmtSignedYuan(sd.netPnl)}</div>
+            <div class="roi">${fmtSignedPct(sd.roiPct)}</div>
+          </div>
+        </div>
+        <div class="hcard-foot">买 ¥${sd.buyPrice.toFixed(2)} → 卖 ¥${sd.sellPrice.toFixed(2)}${sd.reviewNote ? '<br>复盘：' + esc(sd.reviewNote) : (sd.notes ? '<br>来源：' + esc(sd.notes) : '')}</div>
+      </div>`).join('')}</div>`;
+  }
+
+  function renderAlerts() {
+    const pa = snapshot.portfolioAlerts || {};
+    const mList = snapshot.monitor || [];
+    const monUrgent = mList.filter((m) => m.eval?.level && m.eval.level !== 'NORMAL').length;
+    const totalUrgent = (pa.allMessages || []).length + monUrgent;
+    $('alertCountBadge').textContent = totalUrgent > 0 ? `(${totalUrgent})` : '';
+    $('mobileAlertDot').classList.toggle('hidden', !pa.hasUrgent && monUrgent === 0);
+
+    $('portfolioAlertList').innerHTML = (pa.allMessages || []).length
+      ? pa.allMessages.map((msg) => {
+          const cls = msg.includes('砸盘') || msg.includes('做T') ? 'alert-danger'
+            : msg.includes('达标') || msg.includes('🚀') ? 'alert-bull' : 'alert-watch';
+          return `<div class="alert-item ${cls}">${esc(msg)}</div>`;
+        }).join('')
+      : '<div class="muted" style="font-size:13px;">✅ 当前持仓一切平稳，没有触及达标/砸盘/解CD/大波动线。</div>';
+
+    $('monitorCards').innerHTML = mList.map((m) => {
+      const lvl = m.eval?.level || 'NORMAL';
+      const pillCls = lvl === 'DANGER' ? 'badge-dump' : lvl === 'BULL' ? 'badge-lock' : lvl === 'WATCH' ? 'badge-warn' : 'badge-neutral';
+      const plats = m.current?.platforms || {};
+      const platBoxes = ['youpin', 'buff', 'ecosteam', 'c5game', 'csfloat', 'steam']
+        .filter((k) => plats[k])
+        .map((k) => {
+          const p = plats[k];
+          return `<div class="plat-box"><div class="muted">${esc(p.name || k)}</div><div style="font-weight:700;">¥${Number(p.sellPrice || 0).toFixed(2)}</div><div class="sub">售${p.sellCount} · 求${p.buyCount}</div></div>`;
+        }).join('');
+      const hourlyEvs = (m.hourly?.events || []).slice(-6).reverse().map((e) =>
+        `<li>${esc(e.timeStr)} <strong>${esc(e.kind)}</strong>：收 ¥${Number(e.c).toFixed(2)} (${e.chgPct > 0 ? '+' : ''}${e.chgPct}%) 量${e.vol}</li>`
+      ).join('');
+      return `
+        <div class="section">
+          <div class="sec-head">
+            <h2>${esc(m.alias || m.name)}</h2>
+            <span class="pill ${pillCls}">${esc(lvl)}</span>
+          </div>
+          <div style="font-size:13px;margin-bottom:6px;">${esc(m.eval?.advice || '')}</div>
+          <div class="plat-grid">${platBoxes}</div>
+          <pre class="report-pre">${esc(m.report?.reportText || '')}</pre>
+          ${hourlyEvs ? `<div style="margin-top:8px;font-size:12px;"><div class="muted">近期时K异动：</div><ul style="margin:4px 0 0;padding-left:18px;">${hourlyEvs}</ul></div>` : ''}
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn" href="${esc(m.firepulseUrl)}" target="_blank" rel="noopener">FirePulse ↗</a>
+            ${m.ecoUrl ? `<a class="btn" href="${esc(m.ecoUrl)}" target="_blank" rel="noopener">ECOSteam ↗</a>` : ''}
+          </div>
+        </div>`;
+    }).join('') || '<div class="section"><div class="muted">暂无启用的 config.json 盯盘项</div></div>';
+  }
+
+  function renderAiTab() {
+    const endpoints = [
+      ['agent_brief.md', '精简分析简报（推荐 AI 首选读取）'],
+      ['snapshot.json', '完整无损持仓与预警 JSON'],
+      ['llms.txt', 'Agent 自动发现清单 (llms.txt)'],
+      ['scan_runs.json', '全量 79 列选品跑批 JSON'],
+    ];
+    $('aiEndpoints').innerHTML = endpoints.map(([file, desc]) => {
+      const url = absApiUrl(file);
+      return `
+        <div class="endpoint-row">
+          <div style="min-width:0;">
+            <div style="font-weight:600;font-size:13px;">${esc(desc)}</div>
+            <div class="ep-url mono">${esc(url)}</div>
+          </div>
+          <button class="btn btn-primary copy-ep-btn" data-url="${esc(url)}">复制链接</button>
+        </div>`;
+    }).join('');
+    document.querySelectorAll('.copy-ep-btn').forEach((btn) => {
+      btn.addEventListener('click', () => copyText(btn.dataset.url, '已复制接口链接喵~'));
+    });
+    $('briefPreview').textContent = briefText || '（暂无简报内容）';
+  }
+
+  const PROMPTS = {
+    health: '请作为专业 CS2 饰品投研助手，基于下面这份最新数据给我做一次【每日持仓健康体检】：\n1. 评估板块仓位集中度（>45%过重风险）与整体净浮盈/回撤状态；\n2. 指出 UU 占比过高、14d/30d 在售回流、做T内卷或低量防假风险最高的标的；\n3. 列出最值得未来 3 天重点盯盘的 2~3 只饰品及原因。\n（注意：净收益按扣1%卖出费算，提现另扣1%；预期价仅作校准不作机械止盈。）\n\n',
+    rhythm: '请基于下面这份 CS2 持仓快照，帮我规划【止盈与 7 天 CD 操作节奏】：\n1. 列出已解 CD 与即将解 CD 的标的，并按当前筹码强弱排优先级；\n2. 哪些标的适合继续锁仓格局、哪些适合逢高分批落袋、哪些需要警惕回调；\n3. 给出简洁可执行的 1-2-3 行动清单。\n\n',
+    rebalance: '请交叉对比下面数据里的【当前持仓明细】与【选品工作台跑批精华】：\n1. 当前持仓里有没有弱势/高换手/筹码转差的标的需要减仓？\n2. 选品池 A/B 类里有哪些「真锁仓 + 极紧扫货/近端托底 + 低UU占比」的更优替代候选？\n3. 给我一套稳健的调仓/补仓观察方案。\n\n',
+    raw: '',
+  };
+
+  document.querySelectorAll('.prompt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.prompt;
+      const prefix = PROMPTS[k] || '';
+      const payload = prefix + (briefText || JSON.stringify(snapshot, null, 2));
+      copyText(payload, k === 'raw' ? '已复制简报原文喵~' : '已复制 AI 分析包，去粘贴发送吧！');
+    });
+  });
+
+  // Wire UI Events
+  document.querySelectorAll('[data-tab]').forEach((el) => {
+    el.addEventListener('click', () => switchTab(el.dataset.tab));
+  });
+  $('holdSearch').addEventListener('input', renderHoldings);
+  $('viewModeBtn').addEventListener('click', () => { holdTableMode = !holdTableMode; renderHoldings(); });
+  $('toggleSectorTableBtn').addEventListener('click', () => {
+    const hidden = $('sectorTableWrap').classList.toggle('hidden');
+    $('toggleSectorTableBtn').textContent = hidden ? '展开明细表' : '收起明细表';
+  });
+  $('toggleBriefBtn').addEventListener('click', () => {
+    const hidden = $('briefPreview').classList.toggle('hidden');
+    $('toggleBriefBtn').textContent = hidden ? '展开预览' : '收起预览';
+  });
+  document.querySelectorAll('.sort-pill').forEach((p) => {
+    p.addEventListener('click', () => {
+      const k = p.dataset.sort;
+      if (holdSortKey === k) holdSortAsc = !holdSortAsc;
+      else { holdSortKey = k; holdSortAsc = k === 'toTargetPct'; }
+      document.querySelectorAll('.sort-pill').forEach((x) => x.classList.toggle('active', x.dataset.sort === holdSortKey));
+      renderHoldings();
+    });
+  });
+  $('refreshBtn').addEventListener('click', async () => {
+    showToast('正在刷新最新快照…');
+    const ok = await loadWithToken(currentToken);
+    if (ok) showToast('已更新到最新数据喵~');
+  });
+  $('lockBtn').addEventListener('click', () => {
+    try { localStorage.removeItem(TOKEN_KEY); } catch {}
+    currentToken = '';
+    $('tokenInput').value = '';
+    showLock();
+  });
+  $('unlockBtn').addEventListener('click', () => loadWithToken($('tokenInput').value));
+  $('tokenInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadWithToken($('tokenInput').value);
+  });
+
+  // Register Service Worker
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  // Boot
+  (async function boot() {
+    const hashTok = extractTokenFromHash();
+    if (hashTok) {
+      const ok = await loadWithToken(hashTok, { silentError: true });
+      if (ok) {
+        try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+        return;
+      }
+    }
+    let savedTok = '';
+    try { savedTok = localStorage.getItem(TOKEN_KEY) || ''; } catch {}
+    if (savedTok) {
+      const ok = await loadWithToken(savedTok, { silentError: true });
+      if (ok) return;
+    }
+    // Convenient auto-unlock for local preview
+    const okLocal = await loadWithToken('local', { silentError: true });
+    if (okLocal) return;
+    showLock();
+  })();
+})();
+</script>
+</body>
+</html>
