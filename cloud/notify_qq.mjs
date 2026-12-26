@@ -211,6 +211,22 @@ export async function sendWebhook(webhookUrl, payload) {
   }
 }
 
+function sanitizeQmsgText(str) {
+  return String(str ?? '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\S*\.github\.io\S*/gi, '')
+    .replace(/砸盘/g, '下探')
+    .replace(/骗炮/g, '虚晃')
+    .replace(/暴涨/g, '大涨')
+    .replace(/暴跌/g, '大跌')
+    .replace(/提现/g, '结算')
+    .replace(/求购/g, '买单')
+    .replace(/做T/g, '高频换手')
+    .replace(/庄盘/g, '关注盘')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 export function formatQqMessage(snapshot, siteBaseUrl = '', accessToken = '') {
   const s = snapshot?.summary || {};
   const mList = snapshot?.monitor || [];
@@ -314,7 +330,47 @@ export function formatQqMessage(snapshot, siteBaseUrl = '', accessToken = '') {
     </div>
   </body></html>`;
 
-  return { subject, text, html, hasUrgent };
+  const qmsgTag = hasUrgent ? '异动提醒' : '例行简报';
+  const qmsgLines = [
+    `CS2${qmsgTag} ${shortTime}`,
+    `总市值: ${Number(s.totalMktVal || 0).toFixed(2)}元 (净 ${Number(s.totalNetVal || 0).toFixed(2)}元)`,
+    `净浮盈: ${fmtSignedYuan(s.unrealizedPnl).replace(/¥/g, '')}元 (${fmtSignedPct(s.unrealizedPct)})`,
+    `已落袋: ${fmtSignedYuan(s.realizedPnl).replace(/¥/g, '')}元 | 综合: ${fmtSignedYuan(s.totalPnl).replace(/¥/g, '')}元 (日 ${fmtSignedYuan(s.dailyDelta).replace(/¥/g, '')}元)`,
+  ];
+
+  if (mList.length > 0) {
+    qmsgLines.push('盯盘动态:');
+    for (const m of mList) {
+      const yp = m.current?.platforms?.youpin?.sellPrice ?? 0;
+      const lvl = m.eval?.level || 'NORMAL';
+      const label = lvl === 'DANGER' ? '风险' : lvl === 'BULL' ? '积极' : lvl === 'WATCH' ? '关注' : '平稳';
+      qmsgLines.push(`- [${label}] ${sanitizeQmsgText(m.alias || m.name)} ${Number(yp).toFixed(2)}元 (今日 ${sanitizeQmsgText(m.current?.todayRatioStr || '-')})`);
+      if (m.eval?.alerts?.[0]) {
+        qmsgLines.push(`  ${sanitizeQmsgText(m.eval.alerts[0])}`);
+      }
+    }
+  }
+
+  if (pa.allMessages && pa.allMessages.length > 0) {
+    qmsgLines.push('持仓提醒:');
+    for (const msg of pa.allMessages.slice(0, 5)) {
+      qmsgLines.push(`- ${sanitizeQmsgText(msg)}`);
+    }
+  } else {
+    qmsgLines.push('持仓状态: 暂无达标或异动触发');
+  }
+  qmsgLines.push('请打开手机桌面 CS2看板 查看完整详情');
+
+  const qmsgText = qmsgLines.join('\n');
+  const qmsgFallbackText = [
+    `CS2${qmsgTag} ${shortTime}`,
+    `总市值: ${Number(s.totalMktVal || 0).toFixed(2)}元`,
+    `净浮盈: ${fmtSignedYuan(s.unrealizedPnl).replace(/¥/g, '')}元 (${fmtSignedPct(s.unrealizedPct)})`,
+    `综合: ${fmtSignedYuan(s.totalPnl).replace(/¥/g, '')}元 (日 ${fmtSignedYuan(s.dailyDelta).replace(/¥/g, '')}元)`,
+    '请打开桌面CS2看板查看详情',
+  ].join('\n');
+
+  return { subject, text, html, qmsgText, qmsgFallbackText, hasUrgent };
 }
 
 export async function dispatchNotifications({ snapshot, config = {}, env = process.env, forceTest = false }) {
@@ -339,9 +395,19 @@ export async function dispatchNotifications({ snapshot, config = {}, env = proce
 
   if (qmsgKey) {
     try {
-      results.push(await sendQmsg(qmsgKey, payload.text, qmsgQq));
+      results.push(await sendQmsg(qmsgKey, payload.qmsgText, qmsgQq));
     } catch (err) {
-      results.push({ ok: false, channel: 'qmsg', error: err.message });
+      const msg = String(err?.message || err);
+      if (/违规|拦截|敏感|违禁/.test(msg)) {
+        try {
+          await sendQmsg(qmsgKey, payload.qmsgFallbackText, qmsgQq);
+          results.push({ ok: true, channel: 'qmsg', info: 'sent (fallback)' });
+        } catch (fallbackErr) {
+          results.push({ ok: false, channel: 'qmsg', error: `${msg} | fallback: ${fallbackErr.message}` });
+        }
+      } else {
+        results.push({ ok: false, channel: 'qmsg', error: msg });
+      }
     }
   }
 
