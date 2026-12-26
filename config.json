@@ -1,0 +1,38 @@
+{
+  "popup_mode": "alert_only",
+  "enable_sound_on_alert": true,
+  "auto_close_seconds": 0,
+  "schedule_times": ["12:00", "18:00", "23:00"],
+  "items": [
+    {
+      "enabled": true,
+      "id": "7804903141473181067",
+      "alias": "双持贝瑞塔 | 都市冲击 (崭新出厂)",
+      "firepulse_url": "https://www.firepulse.com.cn/cs2/7804903141473181067",
+      "eco_url": "https://www.ecosteam.cn/goods/730-16640-1-laypagesale-0-1.html",
+      "my_buy_order": 24.80,
+      "rules": {
+        "extreme_only_mode": true,
+        "extreme_anchor_price": 24.50,
+        "extreme_change_pct": 50.0,
+        "youpin_buy_zone_price": 25.50,
+        "eco_breakout_price": 29.80,
+        "eco_dump_price": 24.50,
+        "wall_target_price": 38.50,
+        "csfloat_catchup_price": 25.00,
+        "eco_sell_drop_alert": 60,
+        "eco_sell_surge_alert": 80,
+        "c5_sell_surge_alert": 60,
+        "sync_wall_drop_each": 40,
+        "sync_wall_surge_each": 40,
+        "buy_count_drop_ratio": 0.35,
+        "volume_surge_threshold": 80,
+        "kline_1h_lookback_hours": 24,
+        "zero_vol_change_pct": 3.0,
+        "zero_vol_spike_pct": 8.0,
+        "micro_vol_max": 1,
+        "micro_vol_change_pct": 8.0
+      }
+    }
+  ]
+}
